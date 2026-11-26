@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>JS Games & Experiments Archive</title>
+    <style>
+      :root {
+        --bg: #0f1117;
+        --surface: #181b24;
+        --surface-hover: #202532;
+        --border: #2a2f3d;
+        --text: #eef1f6;
+        --muted: #98a2b3;
+        --accent: #7c5cff;
+        --accent-soft: rgba(124, 92, 255, 0.14);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+        padding: 32px 20px 64px;
+      }
+
+      .container {
+        max-width: 1080px;
+        margin: 0 auto;
+      }
+
+      header {
+        margin-bottom: 28px;
+        padding-bottom: 20px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      header h1 {
+        font-size: 2rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        margin-bottom: 8px;
+      }
+
+      header p {
+        color: var(--muted);
+        max-width: 680px;
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 24px;
+      }
+
+      .filter-btn {
+        background: var(--surface);
+        color: var(--muted);
+        border: 1px solid var(--border);
+        padding: 7px 14px;
+        border-radius: 999px;
+        font-size: 0.875rem;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+
+      .filter-btn:hover {
+        color: var(--text);
+        border-color: #3d4458;
+      }
+
+      .filter-btn.active {
+        background: var(--accent-soft);
+        color: #b7a6ff;
+        border-color: var(--accent);
+        font-weight: 600;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 16px;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 14px;
+        text-decoration: none;
+        color: inherit;
+        transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+      }
+
+      .card:hover {
+        transform: translateY(-3px);
+        background: var(--surface-hover);
+        border-color: var(--accent);
+      }
+
+      .card-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .card-title {
+        font-size: 1.05rem;
+        font-weight: 650;
+        margin-bottom: 4px;
+      }
+
+      .card-file {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+
+      .tag {
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: #b7a6ff;
+        white-space: nowrap;
+      }
+
+      .card-desc {
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+
+      .card-footer {
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #b7a6ff;
+      }
+
+      .hidden {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>JS Games &amp; Experiments</h1>
+        <p>
+          A collection of standalone single-file HTML/CSS/JavaScript prototypes, mini-games,
+          simulations, and game-systems experiments built over time.
+        </p>
+      </header>
+
+      <div class="toolbar" role="group" aria-label="Filter experiments by category">
+        <button class="filter-btn active" data-filter="all">All (15)</button>
+        <button class="filter-btn" data-filter="roguelike">Roguelikes &amp; RPGs</button>
+        <button class="filter-btn" data-filter="simulation">Simulations &amp; Physics</button>
+        <button class="filter-btn" data-filter="systems">Procgen &amp; AI Systems</button>
+      </div>
+
+      <main class="grid" id="cards-grid">
+        <a class="card" href="bfs-poisson-disc-sampling.html" data-category="systems">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="card-title">BSP Procedural Rooms</div>
+                <div class="card-file">bfs-poisson-disc-sampling.html</div>
+              </div>
+              <span class="tag">Procgen &amp; AI</span>
+            </div>
+            <p class="card-desc">
+              Binary space partitioning dungeon generator with corridors, BFS furthest-goal placement, and spaced item distribution.
+            </p>
+          </div>
+          <div class="card-footer">Open experiment →</div>
+        </a>
+
+        <a class="card" href="breed-bleed.html" data-category="roguelike">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="card-title">Biological Clock</div>
+                <div class="card-file">breed-bleed.html</div>
+              </div>
+              <span class="tag">Roguelike</span>
+            </div>
+            <p class="card-desc">
+              Turn-limited generational roguelike where you fight, marry, divorce, and fuse bloodlines before running out of turns.
+            </p>
+          </div>
+          <div class="card-footer">Launch game →</div>
+        </a>
+
+        <a class="card" href="chunk-loading-infinite-scrolling.html" data-category="systems">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="card-title">Chunk Loading &amp; LRU Cache</div>
+                <div class="card-file">chunk-loading-infinite-scrolling.html</div>
+              </div>
+              <span class="tag">Procgen &amp; AI</span>
+            </div>
+            <p class="card-desc">
+              Deterministic seeded infinite tile world with radius preloading and an LRU chunk cache to cap memory usage.
+            </p>
+          </div>
+          <div class="card-footer">Open experiment →</div>
+        </a>
+
+        <a class="card" href="dijkstra-map.html" data-category="systems">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="card-title">Dijkstra Map &amp; Line-of-Sight</div>
+                <div class="card-file">dijkstra-map.html</div>
+              </div>
+              <span class="tag">Procgen &amp; AI</span>
+            </div>
+            <p class="card-desc">
+              Interactive grid visualizing BFS distance values from the player alongside raycast field-of-view shadows.
+            </p>
+          </div>
+          <div class="card-footer">Open experiment →</div>
+        </a>
+
+        <a class="card" href="legal-survivors.html" data-category="roguelike">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="card-title">Legal Survivors</div>
+                <div class="card-file">legal-survivors.html</div>
+              </div>
+              <span class="tag">Roguelike</span>
+            </div>
+            <p class="card-desc">
+              Vampire-Survivors-inspired courtroom arena game with auto-firing legal abilities, XP gems, and level-up upgrades.
+            </p>
+          </div>
+          <div class="card-footer">Launch game →</div>
+        </a>
+
+        <a class="card" href="rougelike.html" data-category="roguelike">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="card-title">Rougelike: A Fashion Roguelike</div>
+                <div class="card-file">rougelike.html</div>
+              </div>
+              <span class="tag">Roguelike</span>
+            </div>
+            <p class="card-desc">
+              Click-to-move grid dungeon crawler where you battle fashion faux pas, climb floors, and guard your confidence.
+            </p>
+          </div>
+          <div class="card-footer">Launch game →</div>
+        </a>
+
+        <a class="card" href="sand-fire-water.html" data-category="simulation">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="card-title">Sand, Water &amp; Fire</div>
+                <div class="card-file">sand-fire-water.html</div>
+              </div>
+              <span class="tag">Simulation</span>
+            </div>
+            <p class="card-desc">
+              Cellular automata sandbox featuring falling sand, horizontal water flow scanning, and rising/expiring fire.
+            </p>
+          </div>
+          <div class="card-footer">Open experiment →</div>
+        </a>
+
+        <a class="card" href="sand-simple.html" data-category="simulation">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="card-title">Falling Sand (Simple)</div>
+                <div class="card-file">sand-simple.html</div>
+              </div>
+              <span class="tag">Simulation</span>
+            </div>
+            <p class="card-desc">
+              Minimalist falling-sand cellular automaton using a double-buffered grid and diagonal grain sliding.
+            </p>
+          </div>
+          <div class="card-footer">Open experiment →</div>
+        </a>
+
+        <a class="card" href="sand-simulator.html" data-category="simulation">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="card-title">Elemental Sand Simulator</div>
+                <div class="card-file">sand-simulator.html</div>
+              </div>
+              <span class="tag">Simulation</span>
+            </div>
+            <p class="card-desc">
+              Multi-element sandbox with sand, water, fire, lava, smoke, water-fed plants, and explosive bombs.
+            </p>
+          </div>
+          <div class="card-footer">Open experiment →</div>
+        </a>
+
+        <a class="card" href="stickman.html" data-category="simulation">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="card-title">Stickman Spawner</div>
+                <div class="card-file">stickman.html</div>
+              </div>
+              <span class="tag">Simulation</span>
+            </div>
+            <p class="card-desc">
+              Interactive canvas toy where you spawn, drag, drop, and watch procedural stick figures walk across the ground.
+            </p>
+          </div>
+          <div class="card-footer">Open experiment →</div>
+        </a>
+
+        <a class="card" href="synergy-emoji.html" data-category="roguelike">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="card-title">Emoji Roguelike Deckbuilder</div>
+                <div class="card-file">synergy-emoji.html</div>
+              </div>
+              <span class="tag">Roguelike</span>
+            </div>
+            <p class="card-desc">
+              Turn-based card battler built around poison, shield-bash, overheat/energy, and vulnerable combo archetypes.
+            </p>
+          </div>
+          <div class="card-footer">Launch game →</div>
+        </a>
+
+        <a class="card" href="synergy-text-only.html" data-category="systems">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="card-title">Balanced Synergy System Demo</div>
+                <div class="card-file">synergy-text-only.html</div>
+              </div>
+              <span class="tag">Procgen &amp; AI</span>
+            </div>
+            <p class="card-desc">
+              Stat-allocation sandbox testing diminishing returns, soft caps, tradeoffs, and multiplicative damage buckets.
+            </p>
+          </div>
+          <div class="card-footer">Open experiment →</div>
+        </a>
+
+        <a class="card" href="trust-town.html" data-category="roguelike">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="card-title">Trust Town</div>
+                <div class="card-file">trust-town.html</div>
+              </div>
+              <span class="tag">Roguelike</span>
+            </div>
+            <p class="card-desc">
+              30-day town economy and reputation game where you fulfill or betray jobs, manage gossip ripples, and pay periodic taxes.
+            </p>
+          </div>
+          <div class="card-footer">Launch game →</div>
+        </a>
+
+        <a class="card" href="utility-ai-npc.html" data-category="systems">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="card-title">Utility AI NPC</div>
+                <div class="card-file">utility-ai-npc.html</div>
+              </div>
+              <span class="tag">Procgen &amp; AI</span>
+            </div>
+            <p class="card-desc">
+              Dialogue and behavior scoring demo combining NPC personalities, response curves, memory, and a shared world blackboard.
+            </p>
+          </div>
+          <div class="card-footer">Open experiment →</div>
+        </a>
+
+        <a class="card" href="world-counter.html" data-category="simulation">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="card-title">World Counter: Civilization</div>
+                <div class="card-file">world-counter.html</div>
+              </div>
+              <span class="tag">Simulation</span>
+            </div>
+            <p class="card-desc">
+              Real-time civilization tick simulator balancing population, economy, pollution, random events, and space/fusion megaprojects.
+            </p>
+          </div>
+          <div class="card-footer">Launch game →</div>
+        </a>
+      </main>
+    </div>
+
+    <script>
+      const buttons = document.querySelectorAll(".filter-btn");
+      const cards = document.querySelectorAll(".card");
+
+      buttons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          buttons.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+
+          const filter = btn.dataset.filter;
+          cards.forEach((card) => {
+            const matches = filter === "all" || card.dataset.category === filter;
+            card.classList.toggle("hidden", !matches);
+          });
+        });
+      });
+    </script>
+  </body>
+</html>

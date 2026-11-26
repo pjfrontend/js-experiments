@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rougelike: A Fashion Roguelike</title>
+    <style>
+      body {
+        background-color: #1a1a1a;
+        color: #ff69b4;
+        font-family: "Courier New", Courier, monospace;
+        margin: 0;
+        padding: 20px;
+        height: 100vh;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      h1 {
+        margin: 0 0 5px 0;
+        text-shadow: 0 0 10px #ff69b4;
+      }
+      #subtitle {
+        color: #fff;
+        margin-bottom: 20px;
+        font-style: italic;
+      }
+      .game-layout {
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 25px;
+        width: 100%;
+        max-width: 1100px;
+      }
+      .side-panel {
+        width: 260px;
+        background: #111;
+        border: 2px solid #444;
+        padding: 15px;
+        box-sizing: border-box;
+        border-radius: 5px;
+        height: 500px;
+        display: flex;
+        flex-direction: column;
+      }
+      #canvas-container {
+        position: relative; /* Essential for overlay absolute positioning */
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      #game-board {
+        display: grid;
+        grid-template-columns: repeat(12, 40px);
+        grid-template-rows: repeat(12, 40px);
+        gap: 1px;
+        background-color: #333;
+        border: 4px solid #ff69b4;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+      .cell {
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        background-color: #222;
+      }
+      .wall {
+        background-color: #444;
+      }
+      .panel-title {
+        color: #ff69b4;
+        border-bottom: 1px dashed #ff69b4;
+        padding-bottom: 5px;
+        margin-bottom: 15px;
+        font-weight: bold;
+        font-size: 18px;
+      }
+      .stat-line {
+        font-size: 16px;
+        color: #fff;
+        margin-bottom: 10px;
+      }
+      .stat-val {
+        color: #00ffcc;
+        font-weight: bold;
+      }
+      #log {
+        flex-grow: 1;
+        font-size: 13px;
+        color: #00ffcc;
+        overflow-y: hidden;
+        line-height: 1.4;
+        margin-top: 10px;
+        border-top: 1px solid #333;
+        padding-top: 10px;
+      }
+      .controls {
+        color: #a3a3a3;
+        font-size: 13px;
+        margin-top: auto;
+        background: #222;
+        padding: 8px;
+        border-radius: 4px;
+        border: 1px solid #ff69b4;
+        text-align: center;
+      }
+      #enemy-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        overflow-y: auto;
+      }
+      .enemy-item {
+        background: #222;
+        margin-bottom: 8px;
+        padding: 8px;
+        border-left: 3px solid #ff3333;
+        font-size: 14px;
+        color: #fff;
+        display: flex;
+        justify-content: space-between;
+      }
+      .enemy-hp {
+        color: #ff3333;
+        font-weight: bold;
+      }
+
+      /* Game Over Screen Overlay */
+      #game-over-screen {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(17, 17, 17, 0.92);
+        border: 4px solid #ff3333;
+        box-sizing: border-box;
+        border-radius: 5px;
+        display: none; /* Controlled by JS */
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        color: #fff;
+        z-index: 10;
+      }
+      #game-over-screen h2 {
+        color: #ff3333;
+        font-size: 32px;
+        margin: 0 0 10px 0;
+        text-shadow: 0 0 10px rgba(255, 51, 51, 0.5);
+      }
+      .final-stats {
+        font-size: 18px;
+        margin-bottom: 25px;
+        line-height: 1.6;
+      }
+      .restart-btn {
+        background: #ff69b4;
+        color: #111;
+        border: none;
+        padding: 12px 24px;
+        font-family: "Courier New", Courier, monospace;
+        font-size: 16px;
+        font-weight: bold;
+        cursor: pointer;
+        border-radius: 4px;
+        box-shadow: 0 0 15px #ff69b4;
+        transition: all 0.2s ease;
+      }
+      .restart-btn:hover {
+        background: #fff;
+        box-shadow: 0 0 25px #fff;
+        transform: scale(1.05);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Rougelike</h1>
+    <div id="subtitle">A Fashion Roguelike</div>
+
+    <div class="game-layout">
+      <div class="side-panel">
+        <div class="panel-title">💃 Stylist Status</div>
+        <div class="stat-line">
+          Confidence: <span id="hp" class="stat-val">100</span>
+        </div>
+        <div class="stat-line">
+          Floor: <span id="floor" class="stat-val">1</span>
+        </div>
+        <div class="stat-line">
+          Score: <span id="score" class="stat-val">0</span>
+        </div>
+
+        <div class="panel-title" style="margin-top: 15px">🎤 Runway Feed</div>
+        <div id="log">
+          Welcome to the Runway. Defeat the fashion disasters and reach the
+          stairs!
+        </div>
+
+        <div class="controls">
+          <strong>How to Move:</strong><br />
+          Tap or click anywhere on the grid in the direction you want to walk!
+        </div>
+      </div>
+
+      <div id="canvas-container">
+        <div id="game-board"></div>
+
+        <div id="game-over-screen">
+          <h2>💥 SOCIAL RUIN 💥</h2>
+          <div class="final-stats">
+            You were entirely out-fashioned.<br /><br />
+            Final Floor:
+            <span id="final-floor" style="color: #00ffcc; font-weight: bold"
+              >1</span
+            ><br />
+            Final Score:
+            <span id="final-score" style="color: #00ffcc; font-weight: bold"
+              >0</span
+            >
+          </div>
+          <button class="restart-btn" onclick="restartGame()">
+            RESTART RUNWAY
+          </button>
+        </div>
+      </div>
+
+      <div class="side-panel">
+        <div class="panel-title">🚨 Enemy Radar</div>
+        <ul id="enemy-list"></ul>
+      </div>
+    </div>
+
+    <script>
+      const BOARD_SIZE = 12;
+      const gameBoard = document.getElementById("game-board");
+      const hpDisplay = document.getElementById("hp");
+      const floorDisplay = document.getElementById("floor");
+      const scoreDisplay = document.getElementById("score");
+      const logDisplay = document.getElementById("log");
+      const enemyListDisplay = document.getElementById("enemy-list");
+
+      // Game Over Elements
+      const gameOverScreen = document.getElementById("game-over-screen");
+      const finalFloor = document.getElementById("final-floor");
+      const finalScore = document.getElementById("final-score");
+
+      // Game State
+      let player, floor, stairs, enemies;
+
+      const enemyTypes = [
+        { name: "Socks & Sandals", emoji: "🧦", hp: 20, dmg: 5, score: 10 },
+        { name: "Crocs (Sport Mode)", emoji: "🐊", hp: 25, dmg: 8, score: 15 },
+        { name: "Low-Rise Jeans", emoji: "👖", hp: 35, dmg: 12, score: 25 },
+        { name: "Neon Tracksuit", emoji: "🧥", hp: 50, dmg: 15, score: 40 },
+        { name: "Fashion Police", emoji: "👮", hp: 70, dmg: 20, score: 60 },
+      ];
+
+      function initGame() {
+        // Setup fresh values
+        player = { x: 1, y: 1, hp: 100, maxHp: 100, score: 0 };
+        floor = 1;
+        stairs = { x: 10, y: 10 };
+        enemies = [];
+
+        gameOverScreen.style.display = "none"; // Hide overlay if visible
+        logDisplay.innerHTML =
+          "Welcome back to the Runway. Defeat the fashion disasters and reach the stairs!";
+
+        generateFloor();
+        draw();
+
+        gameBoard.addEventListener("click", handleGridClick);
+      }
+
+      function restartGame() {
+        initGame();
+      }
+
+      function generateFloor() {
+        player.x = 1;
+        player.y = 1;
+        stairs.x = BOARD_SIZE - 2;
+        stairs.y = BOARD_SIZE - 2;
+
+        enemies = [];
+        let numEnemies = Math.min(3 + floor, 8);
+
+        for (let i = 0; i < numEnemies; i++) {
+          let x, y;
+          do {
+            x = Math.floor(Math.random() * (BOARD_SIZE - 2)) + 1;
+            y = Math.floor(Math.random() * (BOARD_SIZE - 2)) + 1;
+          } while (
+            (x === player.x && y === player.y) ||
+            (x === stairs.x && y === stairs.y) ||
+            enemies.some((e) => e.x === x && e.y === y)
+          );
+
+          let maxType = Math.min(Math.floor(floor / 2) + 1, enemyTypes.length);
+          let typeIndex = Math.floor(Math.random() * maxType);
+          let template = enemyTypes[typeIndex];
+
+          enemies.push({
+            name: template.name,
+            emoji: template.emoji,
+            hp: template.hp,
+            dmg: template.dmg,
+            score: template.score,
+            x: x,
+            y: y,
+          });
+        }
+      }
+
+      function draw() {
+        gameBoard.innerHTML = "";
+
+        for (let y = 0; y < BOARD_SIZE; y++) {
+          for (let x = 0; x < BOARD_SIZE; x++) {
+            const cell = document.createElement("div");
+            cell.classList.add("cell");
+            cell.dataset.x = x;
+            cell.dataset.y = y;
+
+            if (
+              x === 0 ||
+              x === BOARD_SIZE - 1 ||
+              y === 0 ||
+              y === BOARD_SIZE - 1
+            ) {
+              cell.classList.add("wall");
+              cell.textContent = "🧱";
+            } else if (x === player.x && y === player.y) {
+              cell.textContent = "💃";
+            } else if (x === stairs.x && y === stairs.y) {
+              cell.textContent = "🪜";
+            } else {
+              let enemy = enemies.find((e) => e.x === x && e.y === y);
+              if (enemy) {
+                cell.textContent = enemy.emoji;
+              }
+            }
+            gameBoard.appendChild(cell);
+          }
+        }
+
+        hpDisplay.textContent = player.hp <= 0 ? 0 : player.hp;
+        floorDisplay.textContent = floor;
+        scoreDisplay.textContent = player.score;
+
+        enemyListDisplay.innerHTML = "";
+        if (enemies.length === 0) {
+          enemyListDisplay.innerHTML =
+            '<li style="color:#888; font-style:italic; font-size:14px;">Runway clear!</li>';
+        } else {
+          enemies.forEach((enemy) => {
+            const li = document.createElement("li");
+            li.classList.add("enemy-item");
+            li.innerHTML = `
+                        <span>${enemy.emoji} ${enemy.name}</span>
+                        <span class="enemy-hp">HP: ${enemy.hp}</span>
+                    `;
+            enemyListDisplay.appendChild(li);
+          });
+        }
+
+        // Trigger Game Over
+        if (player.hp <= 0) {
+          logMessage("💥 You've been socially ruined! GAME OVER.");
+          gameBoard.removeEventListener("click", handleGridClick);
+
+          // Show screen and capture stats
+          finalFloor.textContent = floor;
+          finalScore.textContent = player.score;
+          gameOverScreen.style.display = "flex";
+        }
+      }
+
+      function logMessage(msg) {
+        logDisplay.innerHTML = msg + "<br><br>" + logDisplay.innerHTML;
+      }
+
+      function handleGridClick(e) {
+        if (player.hp <= 0) return;
+
+        const cell = e.target.closest(".cell");
+        if (!cell) return;
+
+        const targetX = parseInt(cell.dataset.x);
+        const targetY = parseInt(cell.dataset.y);
+
+        let dx = targetX - player.x;
+        let dy = targetY - player.y;
+
+        if (dx === 0 && dy === 0) return;
+
+        let moveX = 0;
+        let moveY = 0;
+
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          moveX = dx > 0 ? 1 : -1;
+        } else {
+          moveY = dy > 0 ? 1 : -1;
+        }
+
+        movePlayer(moveX, moveY);
+      }
+
+      function movePlayer(dx, dy) {
+        let newX = player.x + dx;
+        let newY = player.y + dy;
+
+        if (
+          newX === 0 ||
+          newX === BOARD_SIZE - 1 ||
+          newY === 0 ||
+          newY === BOARD_SIZE - 1
+        ) {
+          return;
+        }
+
+        let enemyIndex = enemies.findIndex((e) => e.x === newX && e.y === newY);
+        if (enemyIndex !== -1) {
+          let enemy = enemies[enemyIndex];
+          let damageToEnemy = Math.floor(Math.random() * 15) + 10;
+          enemy.hp -= damageToEnemy;
+          logMessage(
+            `✨ You criticized ${enemy.name} for ${damageToEnemy} style damage!`,
+          );
+
+          if (enemy.hp <= 0) {
+            logMessage(`💀 ${enemy.name} was banished from the runway!`);
+            player.score += enemy.score;
+            enemies.splice(enemyIndex, 1);
+          }
+
+          enemyTurn();
+          draw();
+          return;
+        }
+
+        player.x = newX;
+        player.y = newY;
+
+        if (player.x === stairs.x && player.y === stairs.y) {
+          floor++;
+          player.hp = Math.min(player.hp + 20, player.maxHp);
+          logMessage(
+            `🎉 Floor cleared! Better outfits acquired (+20 Confidence).`,
+          );
+          generateFloor();
+          draw();
+          return;
+        }
+
+        enemyTurn();
+        draw();
+      }
+
+      function enemyTurn() {
+        enemies.forEach((enemy) => {
+          let dx = player.x - enemy.x;
+          let dy = player.y - enemy.y;
+          let distance = Math.abs(dx) + Math.abs(dy);
+
+          if (distance === 1) {
+            let enemyDamage = Math.floor(Math.random() * 5) + enemy.dmg - 4;
+            enemyDamage = Math.max(1, enemyDamage);
+            player.hp -= enemyDamage;
+            logMessage(
+              `💥 ${enemy.name} offended your eyes! Lost ${enemyDamage} Confidence.`,
+            );
+          } else if (distance <= 4) {
+            let stepX = dx === 0 ? 0 : dx / Math.abs(dx);
+            let stepY = dy === 0 ? 0 : dy / Math.abs(dy);
+
+            let nextX = enemy.x + (Math.abs(dx) >= Math.abs(dy) ? stepX : 0);
+            let nextY = enemy.y + (Math.abs(dx) < Math.abs(dy) ? stepY : 0);
+
+            if (
+              !enemies.some((e) => e.x === nextX && e.y === nextY) &&
+              !(nextX === stairs.x && nextY === stairs.y)
+            ) {
+              enemy.x = nextX;
+              enemy.y = nextY;
+            }
+          }
+        });
+      }
+
+      // Start initial state
+      initGame();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>BSP Room Generation</title>
+    <style>
+      /* Ensure the page takes up the full height of the itch.io window */
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        overflow: hidden; /* Prevents double scrollbars */
+        background: #1a1a1a;
+        color: white;
+        font-family: sans-serif;
+      }
+
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center; /* Centers everything vertically */
+      }
+
+      h2 {
+        margin: 10px 0;
+        font-size: 1.2rem;
+      }
+
+      .legend {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 10px;
+        font-size: 0.9rem;
+      }
+
+      /* Container to help the canvas scale properly */
+      .canvas-container {
+        flex: 1; /* Takes up remaining vertical space */
+        width: 95%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 0; /* Important for flex-shrink in some browsers */
+      }
+
+      canvas {
+        border: 4px solid #444;
+        background: #000;
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain; /* Keeps the aspect ratio perfect */
+      }
+
+      .controls {
+        padding: 15px;
+      }
+
+      button {
+        padding: 12px 24px;
+        cursor: pointer;
+        background: #9c27b0;
+        border: none;
+        color: white;
+        border-radius: 5px;
+        font-weight: bold;
+      }
+
+      .dot {
+        width: 12px;
+        height: 12px;
+        display: inline-block;
+        border-radius: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>BSP Procedural Rooms</h2>
+    <div class="legend">
+      <span><span class="dot" style="background: #00ff00"></span> Start</span>
+      <span><span class="dot" style="background: #ff0000"></span> Goal</span>
+      <span><span class="dot" style="background: #ffff00"></span> Item</span>
+    </div>
+
+    <div class="canvas-container">
+      <canvas id="mapCanvas"></canvas>
+    </div>
+
+    <div class="controls">
+      <button onclick="init()">Generate BSP Map</button>
+    </div>
+
+    <script>
+      const canvas = document.getElementById("mapCanvas");
+      const ctx = canvas.getContext("2d");
+      const tileSize = 12;
+      const rows = 50;
+      const cols = 70;
+
+      // Keep internal logic resolution fixed
+      canvas.width = cols * tileSize;
+      canvas.height = rows * tileSize;
+
+      let grid = [];
+      let rooms = [];
+
+      function init() {
+        grid = Array.from({ length: rows }, () => Array(cols).fill(1));
+        rooms = [];
+
+        const mainPartition = { x: 2, y: 2, w: cols - 4, h: rows - 4 };
+        splitPartition(mainPartition, 4);
+
+        for (let i = 0; i < rooms.length - 1; i++) {
+          createCorridor(rooms[i], rooms[i + 1]);
+        }
+
+        const walkable = getWalkable();
+        const start = rooms[0].center;
+        const bfs = performBFS(start);
+        const goal = bfs.furthest;
+        const items = placeItemsPoisson(walkable, start, goal, 5);
+
+        draw(start, goal, items);
+      }
+
+      function splitPartition(part, depth) {
+        if (depth <= 0 || (part.w < 12 && part.h < 12)) {
+          const rw = Math.floor(Math.random() * (part.w - 4)) + 3;
+          const rh = Math.floor(Math.random() * (part.h - 4)) + 3;
+          const rx = part.x + Math.floor((part.w - rw) / 2);
+          const ry = part.y + Math.floor((part.h - rh) / 2);
+
+          for (let y = ry; y < ry + rh; y++) {
+            for (let x = rx; x < rx + rw; x++) {
+              grid[y][x] = 0;
+            }
+          }
+          rooms.push({
+            x: rx,
+            y: ry,
+            w: rw,
+            h: rh,
+            center: { r: Math.floor(ry + rh / 2), c: Math.floor(rx + rw / 2) },
+          });
+          return;
+        }
+
+        let splitH = Math.random() > 0.5;
+        if (part.w > part.h && part.w / part.h > 1.25) splitH = false;
+        else if (part.h > part.w && part.h / part.w > 1.25) splitH = true;
+
+        if (splitH) {
+          let split = Math.floor(part.h * (0.4 + Math.random() * 0.2));
+          splitPartition(
+            { x: part.x, y: part.y, w: part.w, h: split },
+            depth - 1,
+          );
+          splitPartition(
+            { x: part.x, y: part.y + split, w: part.w, h: part.h - split },
+            depth - 1,
+          );
+        } else {
+          let split = Math.floor(part.w * (0.4 + Math.random() * 0.2));
+          splitPartition(
+            { x: part.x, y: part.y, w: split, h: part.h },
+            depth - 1,
+          );
+          splitPartition(
+            { x: part.x + split, y: part.y, w: part.w - split, h: part.h },
+            depth - 1,
+          );
+        }
+      }
+
+      function createCorridor(r1, r2) {
+        let curr = { ...r1.center };
+        let end = { ...r2.center };
+        while (curr.c !== end.c) {
+          grid[curr.r][curr.c] = 0;
+          curr.c += curr.c < end.c ? 1 : -1;
+        }
+        while (curr.r !== end.r) {
+          grid[curr.r][curr.c] = 0;
+          curr.r += curr.r < end.r ? 1 : -1;
+        }
+      }
+
+      function getWalkable() {
+        let w = [];
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (grid[r][c] === 0) w.push({ r, c });
+          }
+        }
+        return w;
+      }
+
+      function performBFS(start) {
+        let queue = [{ ...start, dist: 0 }];
+        let visited = new Set([`${start.r},${start.c}`]);
+        let furthest = start;
+        let maxDist = 0;
+        while (queue.length > 0) {
+          let curr = queue.shift();
+          if (curr.dist > maxDist) {
+            maxDist = curr.dist;
+            furthest = curr;
+          }
+          [
+            [0, 1],
+            [0, -1],
+            [1, 0],
+            [-1, 0],
+          ].forEach(([dr, dc]) => {
+            let nr = curr.r + dr,
+              nc = curr.c + dc;
+            if (
+              nr >= 0 &&
+              nr < rows &&
+              nc >= 0 &&
+              nc < cols &&
+              grid[nr][nc] === 0 &&
+              !visited.has(`${nr},${nc}`)
+            ) {
+              visited.add(`${nr},${nc}`);
+              queue.push({ r: nr, c: nc, dist: curr.dist + 1 });
+            }
+          });
+        }
+        return { furthest };
+      }
+
+      function placeItemsPoisson(walkable, start, goal, count) {
+        let items = [];
+        let candidates = [...walkable].sort(() => Math.random() - 0.5);
+        for (let cand of candidates) {
+          if (items.length >= count) break;
+          if (Math.hypot(cand.r - start.r, cand.c - start.c) < 5) continue;
+          if (Math.hypot(cand.r - goal.r, cand.c - goal.c) < 5) continue;
+          if (
+            items.every((it) => Math.hypot(cand.r - it.r, cand.c - it.c) >= 8)
+          )
+            items.push(cand);
+        }
+        return items;
+      }
+
+      function draw(start, goal, items) {
+        ctx.fillStyle = "#111";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (grid[r][c] === 1) {
+              ctx.fillStyle = "#333";
+              ctx.fillRect(
+                c * tileSize,
+                r * tileSize,
+                tileSize - 1,
+                tileSize - 1,
+              );
+            }
+          }
+        }
+        ctx.fillStyle = "#00ff00";
+        ctx.fillRect(
+          start.c * tileSize,
+          start.r * tileSize,
+          tileSize - 1,
+          tileSize - 1,
+        );
+        ctx.fillStyle = "#ff0000";
+        ctx.fillRect(
+          goal.c * tileSize,
+          goal.r * tileSize,
+          tileSize - 1,
+          tileSize - 1,
+        );
+        ctx.fillStyle = "#ffff00";
+        items.forEach((it) => {
+          ctx.beginPath();
+          ctx.arc(
+            it.c * tileSize + tileSize / 2,
+            it.r * tileSize + tileSize / 2,
+            tileSize / 3,
+            0,
+            Math.PI * 2,
+          );
+          ctx.fill();
+        });
+      }
+
+      init();
+    </script>
+  </body>
+</html>

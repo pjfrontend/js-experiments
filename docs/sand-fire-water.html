@@ -1,0 +1,186 @@
+<!doctype html>
+<html>
+  <body
+    style="
+      margin: 0;
+      background: #111;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: sans-serif;
+    "
+  >
+    <canvas id="c" style="border: 2px solid #333; cursor: crosshair"></canvas>
+
+    <script>
+      const W = 200,
+        H = 200;
+      const EMPTY = 0,
+        SAND = 1,
+        WATER = 2,
+        FIRE = 3;
+      let current = SAND;
+      let brushSize = 3; // Increase this for even more "flow"
+
+      const grid = Array(H)
+        .fill()
+        .map(() => Array(W).fill(0));
+      const fireLife = Array(H)
+        .fill()
+        .map(() => Array(W).fill(0));
+
+      const canvas = document.getElementById("c");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      let drawing = false;
+
+      canvas.onmousedown = () => (drawing = true);
+      window.onmouseup = () => (drawing = false);
+      canvas.onmousemove = (e) => {
+        if (!drawing) return;
+        const r = canvas.getBoundingClientRect();
+        const mouseX = Math.floor(e.clientX - r.left);
+        const mouseY = Math.floor(e.clientY - r.top);
+
+        // Brush logic: fill a square area around the mouse
+        for (let dy = -brushSize; dy <= brushSize; dy++) {
+          for (let dx = -brushSize; dx <= brushSize; dx++) {
+            const x = mouseX + dx;
+            const y = mouseY + dy;
+
+            // Only draw if within bounds and if the spot is empty
+            if (x >= 0 && x < W && y >= 0 && y < H) {
+              if (grid[y][x] === EMPTY) {
+                grid[y][x] = current;
+                if (current === FIRE) fireLife[y][x] = 20;
+              }
+            }
+          }
+        }
+      };
+
+      document.onkeydown = (e) => {
+        if (e.key === "1") current = SAND;
+        if (e.key === "2") current = WATER;
+        if (e.key === "3") current = FIRE;
+      };
+
+      function update() {
+        for (let y = H - 1; y >= 0; y--) {
+          for (let x = 0; x < W; x++) {
+            const t = grid[y][x];
+            if (t === EMPTY) continue;
+
+            if (t === SAND) {
+              if (y + 1 < H && grid[y + 1][x] === EMPTY) {
+                grid[y][x] = EMPTY;
+                grid[y + 1][x] = SAND;
+              } else if (y + 1 < H) {
+                const d = Math.random() < 0.5 ? -1 : 1;
+                if (grid[y + 1][x + d] === EMPTY) {
+                  grid[y][x] = EMPTY;
+                  grid[y + 1][x + d] = SAND;
+                }
+              }
+            } else if (t === WATER) {
+              // 1. Try to fall straight down
+              if (y + 1 < H && grid[y + 1][x] === EMPTY) {
+                grid[y][x] = EMPTY;
+                grid[y + 1][x] = WATER;
+              } else if (y + 1 < H) {
+                // 2. Try to move horizontally (Flowing)
+                let dir = Math.random() < 0.5 ? -1 : 1;
+                let moved = false;
+
+                // "Flow Rate": Check up to 20 pixels away to find a gap
+                for (let i = 1; i <= 20; i++) {
+                  let nextX = x + dir * i;
+                  if (nextX >= 0 && nextX < W && grid[y][nextX] === EMPTY) {
+                    grid[y][x] = EMPTY;
+                    grid[y][nextX] = WATER;
+                    moved = true;
+                    break;
+                  } else if (
+                    nextX < 0 ||
+                    nextX >= W ||
+                    grid[y][nextX] !== EMPTY
+                  ) {
+                    // Hit a wall or another element, stop looking this way
+                    break;
+                  }
+                }
+              }
+            } else if (t === FIRE) {
+              fireLife[y][x]--;
+              if (fireLife[y][x] <= 0) {
+                grid[y][x] = EMPTY;
+                continue;
+              }
+              if (y > 0 && grid[y - 1][x] === EMPTY) {
+                grid[y][x] = EMPTY;
+                grid[y - 1][x] = FIRE;
+                fireLife[y - 1][x] = fireLife[y][x];
+              }
+            }
+          }
+        }
+      }
+
+      function draw() {
+        const img = ctx.createImageData(W, H);
+        const d = img.data;
+
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const i = (y * W + x) * 4;
+            const t = grid[y][x];
+
+            if (t === SAND) {
+              d[i] = 220;
+              d[i + 1] = 200;
+              d[i + 2] = 120;
+            } else if (t === WATER) {
+              d[i] = 60;
+              d[i + 1] = 120;
+              d[i + 2] = 255;
+            } else if (t === FIRE) {
+              d[i] = 255;
+              d[i + 1] = 120;
+              d[i + 2] = 20;
+            } else {
+              d[i] = 20;
+              d[i + 1] = 20;
+              d[i + 2] = 20;
+            }
+            d[i + 3] = 255;
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+
+        // Overlay Instructions
+        ctx.fillStyle = "white";
+        ctx.font = "10px Arial";
+        ctx.fillText("[1] Sand", 10, 20);
+        ctx.fillText("[2] Water", 10, 35);
+        ctx.fillText("[3] Fire", 10, 50);
+
+        // Highlight current selection
+        ctx.fillStyle = "yellow";
+        const yPos = current === SAND ? 20 : current === WATER ? 35 : 50;
+        ctx.fillText(">", 2, yPos);
+      }
+
+      function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      loop();
+    </script>
+  </body>
+</html>

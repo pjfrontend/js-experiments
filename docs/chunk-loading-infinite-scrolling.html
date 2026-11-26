@@ -1,0 +1,210 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Roguelike (LRU + Preloading)</title>
+    <style>
+      body {
+        margin: 0;
+        background: black;
+      }
+      canvas {
+        display: block;
+        margin: auto;
+        background: #111;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game" width="640" height="480"></canvas>
+
+    <script>
+      // ====== CONFIG ======
+      const TILE_SIZE = 16;
+      const VIEW_W = 40;
+      const VIEW_H = 30;
+      const CHUNK_SIZE = 16;
+      const SEED = 1337;
+
+      const MAX_CHUNKS = 500; // memory cap
+      const PRELOAD_RADIUS = 2; // chunk radius to preload
+
+      // ====== CANVAS ======
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+
+      // ====== PLAYER ======
+      let player = { x: 0, y: 0 };
+
+      // ====== CHUNK CACHE (LRU) ======
+      const chunks = new Map();
+
+      function touchChunk(key) {
+        const value = chunks.get(key);
+        chunks.delete(key);
+        chunks.set(key, value); // move to most-recent
+      }
+
+      function enforceLimit() {
+        while (chunks.size > MAX_CHUNKS) {
+          const oldestKey = chunks.keys().next().value;
+          chunks.delete(oldestKey);
+        }
+      }
+
+      // ====== HASH (deterministic world) ======
+      function hash(x, y) {
+        let n = x * 374761393 + y * 668265263 + SEED;
+        n = (n ^ (n >> 13)) * 1274126177;
+        return (n ^ (n >> 16)) >>> 0;
+      }
+
+      // ====== TILE ACCESS ======
+      function getTile(x, y) {
+        const cx = Math.floor(x / CHUNK_SIZE);
+        const cy = Math.floor(y / CHUNK_SIZE);
+        const key = cx + "," + cy;
+
+        if (!chunks.has(key)) {
+          generateChunk(cx, cy);
+        }
+
+        touchChunk(key);
+
+        const chunk = chunks.get(key);
+
+        const lx = ((x % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+        const ly = ((y % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+
+        return chunk[ly][lx];
+      }
+
+      // ====== CHUNK GENERATION ======
+      function generateChunk(cx, cy) {
+        const chunk = [];
+
+        for (let y = 0; y < CHUNK_SIZE; y++) {
+          const row = [];
+          for (let x = 0; x < CHUNK_SIZE; x++) {
+            const wx = cx * CHUNK_SIZE + x;
+            const wy = cy * CHUNK_SIZE + y;
+
+            const h = hash(wx, wy) % 100;
+
+            let tile;
+            if (h < 70) tile = ".";
+            else if (h < 90) tile = "#";
+            else tile = "~";
+
+            row.push(tile);
+          }
+          chunk.push(row);
+        }
+
+        const key = cx + "," + cy;
+        chunks.set(key, chunk);
+
+        enforceLimit();
+      }
+
+      // ====== CHUNK PRELOADING ======
+      function preloadChunks() {
+        const pcx = Math.floor(player.x / CHUNK_SIZE);
+        const pcy = Math.floor(player.y / CHUNK_SIZE);
+
+        for (let dy = -PRELOAD_RADIUS; dy <= PRELOAD_RADIUS; dy++) {
+          for (let dx = -PRELOAD_RADIUS; dx <= PRELOAD_RADIUS; dx++) {
+            const cx = pcx + dx;
+            const cy = pcy + dy;
+            const key = cx + "," + cy;
+
+            if (!chunks.has(key)) {
+              generateChunk(cx, cy);
+            } else {
+              touchChunk(key);
+            }
+          }
+        }
+      }
+
+      // ====== SMART PRELOAD TRACKING ======
+      let lastChunkX = null;
+      let lastChunkY = null;
+
+      function updateChunkTracking() {
+        const cx = Math.floor(player.x / CHUNK_SIZE);
+        const cy = Math.floor(player.y / CHUNK_SIZE);
+
+        if (cx !== lastChunkX || cy !== lastChunkY) {
+          preloadChunks();
+          lastChunkX = cx;
+          lastChunkY = cy;
+        }
+      }
+
+      // ====== INPUT (TURN-BASED) ======
+      window.addEventListener("keydown", (e) => {
+        let dx = 0,
+          dy = 0;
+
+        if (e.key === "ArrowUp") dy = -1;
+        if (e.key === "ArrowDown") dy = 1;
+        if (e.key === "ArrowLeft") dx = -1;
+        if (e.key === "ArrowRight") dx = 1;
+
+        if (dx !== 0 || dy !== 0) {
+          const nx = player.x + dx;
+          const ny = player.y + dy;
+
+          const tile = getTile(nx, ny);
+
+          if (tile !== "#") {
+            player.x = nx;
+            player.y = ny;
+          }
+
+          updateChunkTracking(); // 🔥 preload only when entering new chunk
+          draw();
+        }
+      });
+
+      // ====== RENDER ======
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const startX = player.x - Math.floor(VIEW_W / 2);
+        const startY = player.y - Math.floor(VIEW_H / 2);
+
+        for (let y = 0; y < VIEW_H; y++) {
+          for (let x = 0; x < VIEW_W; x++) {
+            const wx = startX + x;
+            const wy = startY + y;
+
+            const tile = getTile(wx, wy);
+
+            let color = "#444";
+            if (tile === ".") color = "#222";
+            if (tile === "#") color = "#888";
+            if (tile === "~") color = "#2a4";
+
+            ctx.fillStyle = color;
+            ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+          }
+        }
+
+        // player
+        ctx.fillStyle = "yellow";
+        ctx.fillRect(
+          Math.floor(VIEW_W / 2) * TILE_SIZE,
+          Math.floor(VIEW_H / 2) * TILE_SIZE,
+          TILE_SIZE,
+          TILE_SIZE,
+        );
+      }
+
+      // ====== INIT ======
+      updateChunkTracking();
+      draw();
+    </script>
+  </body>
+</html>

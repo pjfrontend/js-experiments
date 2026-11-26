@@ -1,0 +1,220 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Dan-Ball Stickman Spawner</title>
+    <style>
+      body {
+        background: #111;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        overflow: hidden;
+        font-family: sans-serif;
+      }
+      canvas {
+        background: #fff;
+        border: 2px solid #555;
+        image-rendering: pixelated;
+        cursor: crosshair;
+      }
+      .hint {
+        position: absolute;
+        top: 10px;
+        color: #555;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="hint">Click anywhere to drop a new stickman</div>
+    <canvas id="cv"></canvas>
+
+    <script>
+      class Stickman {
+        constructor(x, y, scale = 1.0) {
+          this.x = x;
+          this.y = y;
+          this.scale = scale;
+          this.phase = Math.random() * Math.PI * 2; // Randomize walk start
+          this.speed = 1.5 + Math.random() * 1.5; // Randomize speed
+          this.isDragging = false;
+          this.isFalling = true;
+          this.velocityY = 0;
+
+          // Proportions
+          this.bodyH = 38 * scale;
+          this.legL = 34 * scale;
+        }
+
+        update(canvasWidth, groundY) {
+          if (this.isDragging) return;
+
+          if (this.isFalling) {
+            // Falling Physics
+            this.velocityY += 0.5; // Gravity
+            this.y += this.velocityY;
+
+            // Check for ground hit
+            if (this.y >= groundY) {
+              this.y = groundY;
+              this.velocityY = 0;
+              this.isFalling = false;
+            }
+          } else {
+            // Walking Logic
+            this.x += this.speed;
+            this.phase += 0.18;
+            if (this.x > canvasWidth + 50) this.x = -50;
+          }
+        }
+
+        draw(ctx) {
+          const { x, y, phase, bodyH, legL, scale, isFalling } = this;
+
+          // Calculate bobbing (only if walking)
+          let bob = isFalling ? 0 : Math.abs(Math.cos(phase)) * (4 * scale);
+          let hipY = y - (legL - 2) + bob;
+          let shoulderY = hipY - bodyH;
+
+          // Leg Positions
+          let l1x, l1y, l2x, l2y;
+          if (isFalling) {
+            // Flailing legs while falling
+            l1x = x - 10 * scale;
+            l1y = y - 5 * scale;
+            l2x = x + 10 * scale;
+            l2y = y - 8 * scale;
+          } else {
+            l1x = x + Math.sin(phase) * (22 * scale);
+            l1y = y - Math.max(0, Math.cos(phase) * (12 * scale));
+            l2x = x + Math.sin(phase + Math.PI) * (22 * scale);
+            l2y = y - Math.max(0, Math.cos(phase + Math.PI) * (12 * scale));
+          }
+
+          ctx.strokeStyle = "#000";
+          ctx.lineWidth = 3 * scale;
+          ctx.lineCap = "round";
+
+          // Draw Legs
+          ctx.beginPath();
+          ctx.moveTo(x, hipY);
+          ctx.lineTo(l1x, l1y);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x, hipY);
+          ctx.lineTo(l2x, l2y);
+          ctx.stroke();
+          // Spine
+          ctx.beginPath();
+          ctx.moveTo(x, hipY);
+          ctx.lineTo(x, shoulderY);
+          ctx.stroke();
+
+          // Arms (Swing logic)
+          let armSwing = isFalling
+            ? Math.sin(Date.now() * 0.01) * 20
+            : -Math.sin(phase) * (15 * scale);
+          this._drawArm(ctx, x, shoulderY + 5, armSwing);
+          this._drawArm(
+            ctx,
+            x,
+            shoulderY + 5,
+            isFalling ? -armSwing : -armSwing,
+          );
+
+          // Head
+          ctx.beginPath();
+          ctx.fillStyle = "#000";
+          ctx.arc(x, shoulderY - 10 * scale, 8 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        _drawArm(ctx, sx, sy, swing) {
+          let elbowX = sx + swing;
+          let elbowY = sy + 10 * this.scale + Math.abs(swing) * 0.2;
+          let handX = elbowX + swing * 0.5;
+          let handY = elbowY + 14 * this.scale;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(elbowX, elbowY);
+          ctx.lineTo(handX, handY);
+          ctx.stroke();
+        }
+
+        checkHit(mx, my) {
+          return (
+            Math.abs(mx - this.x) < 20 && Math.abs(my - (this.y - 30)) < 50
+          );
+        }
+      }
+
+      // --- Implementation ---
+      const canvas = document.getElementById("cv");
+      const ctx = canvas.getContext("2d");
+      canvas.width = window.innerWidth * 0.8;
+      canvas.height = 500;
+      const groundLevel = 450;
+
+      let population = [];
+      let activeStickman = null;
+
+      // Start with one
+      population.push(new Stickman(100, groundLevel, 1.0));
+
+      function mainLoop() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Ground line
+        ctx.strokeStyle = "#ddd";
+        ctx.beginPath();
+        ctx.moveTo(0, groundLevel);
+        ctx.lineTo(canvas.width, groundLevel);
+        ctx.stroke();
+
+        population.forEach((s) => {
+          s.update(canvas.width, groundLevel);
+          s.draw(ctx);
+        });
+
+        requestAnimationFrame(mainLoop);
+      }
+
+      canvas.onmousedown = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        // Check if we clicked an existing stickman
+        let hit = population.find((s) => s.checkHit(mx, my));
+
+        if (hit) {
+          activeStickman = hit;
+          activeStickman.isDragging = true;
+        } else {
+          // Clicked blank space -> Spawn new falling stickman
+          const newScale = 0.5 + Math.random() * 0.8;
+          population.push(new Stickman(mx, my, newScale));
+        }
+      };
+
+      window.onmousemove = (e) => {
+        if (activeStickman && activeStickman.isDragging) {
+          const rect = canvas.getBoundingClientRect();
+          activeStickman.x = e.clientX - rect.left;
+          activeStickman.y = e.clientY - rect.top;
+          activeStickman.isFalling = true; // Make them fall again if moved
+        }
+      };
+
+      window.onmouseup = () => {
+        if (activeStickman) activeStickman.isDragging = false;
+        activeStickman = null;
+      };
+
+      mainLoop();
+    </script>
+  </body>
+</html>

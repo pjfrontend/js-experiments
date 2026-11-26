@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Utility AI NPC (Personality + Blackboard)</title>
+    <style>
+      body {
+        font-family: Arial;
+        background: #1e1e1e;
+        color: #eee;
+        padding: 20px;
+      }
+      button {
+        margin: 5px;
+        padding: 10px;
+      }
+      #output {
+        margin-top: 20px;
+        padding: 15px;
+        background: #2e2e2e;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>NPC Utility AI (Personality + Blackboard)</h1>
+
+    <div>
+      <strong>Player:</strong><br />
+      Gold: <span id="gold">50</span><br />
+      HP: <span id="hp">70</span>
+    </div>
+
+    <div>
+      <strong>World (Blackboard):</strong><br />
+      Boss Dead: <span id="boss">false</span><br />
+      Reputation: <span id="rep">0</span>
+    </div>
+
+    <h3>Controls</h3>
+    <button onclick="changeGold(10)">+Gold</button>
+    <button onclick="changeGold(-10)">-Gold</button>
+    <button onclick="changeHP(-20)">Take Damage</button>
+    <button onclick="toggleBoss()">Toggle Boss Dead</button>
+
+    <h3>Talk</h3>
+    <button onclick="talk(npcs[0])">Talk to Kind NPC</button>
+    <button onclick="talk(npcs[1])">Talk to Greedy NPC</button>
+
+    <div id="output"></div>
+
+    <script>
+      // --- PLAYER STATE ---
+      let state = {
+        gold: 50,
+        hp: 70,
+      };
+
+      // --- BLACKBOARD (shared world) ---
+      let blackboard = {
+        bossDead: false,
+        playerReputation: 0,
+      };
+
+      // --- NPC MEMORY ---
+      function createMemory() {
+        return {
+          lastDialogue: null,
+          timesTalked: 0,
+          gaveReward: false,
+        };
+      }
+
+      // --- NPC FACTORY ---
+      function createNPC(name, personality) {
+        return {
+          name,
+          personality,
+          memory: createMemory(),
+        };
+      }
+
+      // --- PERSONALITIES ---
+      const npcs = [
+        createNPC("Kind NPC", {
+          kindness: 1.5,
+          greed: 0.5,
+          patience: 1.2,
+        }),
+        createNPC("Greedy NPC", {
+          kindness: 0.4,
+          greed: 1.8,
+          patience: 0.6,
+        }),
+      ];
+
+      // --- CURVES ---
+      function expCurve(x) {
+        return Math.pow(x, 3);
+      }
+
+      function logCurve(x) {
+        return Math.log(1 + x);
+      }
+
+      // --- SCORING ---
+      function scoreHealing(npc) {
+        let need = (100 - state.hp) / 100;
+        return expCurve(need) * 100 * npc.personality.kindness;
+      }
+
+      function scoreGreedy(npc) {
+        return logCurve(state.gold) * 20 * npc.personality.greed;
+      }
+
+      function scoreQuest(npc) {
+        if (!blackboard.bossDead) return 0;
+
+        let base = 100;
+        if (npc.memory.gaveReward) base *= 0.2;
+
+        return base * npc.personality.kindness;
+      }
+
+      function scoreReputation(npc) {
+        return blackboard.playerReputation * 10 * npc.personality.kindness;
+      }
+
+      function scoreAnnoyed(npc) {
+        return npc.memory.timesTalked * 5 * (1 - npc.personality.patience);
+      }
+
+      // --- DIALOGUE SET ---
+      const dialogueSet = [
+        {
+          id: "heal",
+          text: (npc) => `${npc.name}: You look hurt, let me help.`,
+          score: scoreHealing,
+          effect: (npc) => {
+            state.hp += 15;
+          },
+        },
+        {
+          id: "greed",
+          text: (npc) => `${npc.name}: I see gold in your pockets...`,
+          score: scoreGreedy,
+        },
+        {
+          id: "quest",
+          text: (npc) => `${npc.name}: You saved us! Please take this.`,
+          score: scoreQuest,
+          effect: (npc) => {
+            state.gold += 40;
+            npc.memory.gaveReward = true;
+            blackboard.playerReputation += 1;
+          },
+        },
+        {
+          id: "rep",
+          text: (npc) => `${npc.name}: I've heard good things about you.`,
+          score: scoreReputation,
+        },
+        {
+          id: "annoyed",
+          text: (npc) => `${npc.name}: You again...?`,
+          score: scoreAnnoyed,
+        },
+      ];
+
+      // --- TALK FUNCTION ---
+      function talk(npc) {
+        let best = null;
+        let bestScore = -Infinity;
+
+        dialogueSet.forEach((d) => {
+          let score = d.score(npc);
+
+          // Avoid repetition
+          if (npc.memory.lastDialogue === d.id) {
+            score *= 0.3;
+          }
+
+          // randomness
+          // score += Math.random() * 5;
+
+          if (score > bestScore) {
+            bestScore = score;
+            best = d;
+          }
+        });
+
+        if (best.effect) best.effect(npc);
+
+        npc.memory.lastDialogue = best.id;
+        npc.memory.timesTalked++;
+
+        document.getElementById("output").innerText =
+          best.text(npc) + " (score: " + bestScore.toFixed(2) + ")";
+
+        updateUI();
+      }
+
+      // --- UI ---
+      function updateUI() {
+        document.getElementById("gold").innerText = state.gold;
+        document.getElementById("hp").innerText = state.hp;
+        document.getElementById("boss").innerText = blackboard.bossDead;
+        document.getElementById("rep").innerText = blackboard.playerReputation;
+      }
+
+      function changeGold(x) {
+        state.gold = Math.max(0, state.gold + x);
+        updateUI();
+      }
+
+      function changeHP(x) {
+        state.hp = Math.max(0, Math.min(100, state.hp + x));
+        updateUI();
+      }
+
+      function toggleBoss() {
+        blackboard.bossDead = !blackboard.bossDead;
+        updateUI();
+      }
+
+      updateUI();
+    </script>
+  </body>
+</html>

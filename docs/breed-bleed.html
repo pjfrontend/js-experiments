@@ -1,0 +1,1165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Biological Clock - A Kiss Marry Kill Roguelike</title>
+    <style>
+      body {
+        background-color: #12061c;
+        color: #fff0f5;
+        font-family: "Courier New", Courier, monospace;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        margin: 0;
+        padding: 0 20px;
+        overflow: hidden;
+        box-sizing: border-box;
+        gap: 30px;
+      }
+      h1 {
+        margin: 0 0 2px 0;
+        font-size: 26px;
+        color: #ff66b2;
+        text-shadow:
+          0 0 12px rgba(255, 102, 178, 0.8),
+          0 0 20px rgba(255, 20, 147, 0.5);
+      }
+      .subtitle {
+        color: #ffb3da;
+        font-size: 12px;
+        margin-bottom: 15px;
+        font-weight: bold;
+        letter-spacing: 1px;
+      }
+      #main-game-column {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      #sidebar-column {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        width: 320px;
+        background: #230b36;
+        padding: 20px;
+        border: 2px solid #ff66b2;
+        border-radius: 12px;
+        box-shadow: 0 0 15px rgba(255, 102, 178, 0.2);
+        box-sizing: border-box;
+      }
+      #game-container {
+        position: relative;
+        box-shadow: 0 0 25px rgba(255, 102, 178, 0.3);
+        border-radius: 8px;
+      }
+      canvas {
+        background-color: #2b123a;
+        border: 3px solid #ff3399;
+        border-radius: 8px;
+        display: block;
+      }
+      #controls-info {
+        margin-top: 0;
+        text-align: left;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      .control-line {
+        margin-bottom: 8px;
+        display: block;
+      }
+      .key {
+        background: #ff66b2;
+        border: 1px solid #ff99dd;
+        padding: 1px 6px;
+        border-radius: 4px;
+        color: #12061c;
+        font-weight: bold;
+      }
+      #stats-panel {
+        display: flex;
+        justify-content: space-between;
+        width: 500px;
+        background: #230b36;
+        padding: 8px;
+        border: 2px solid #ff3399;
+        border-radius: 8px;
+        margin-bottom: 8px;
+        font-size: 12px;
+        font-weight: bold;
+        box-sizing: border-box;
+        box-shadow: 0 0 10px rgba(255, 51, 153, 0.2);
+        color: #ffffff;
+      }
+      .heart {
+        color: #ff66b2;
+      }
+      .sword {
+        color: #ff3366;
+      }
+      .ring {
+        color: #00ffff;
+      }
+      .age {
+        color: #ffe600;
+      }
+      .power {
+        color: #ff00ff;
+      }
+
+      .special-ability-card {
+        background: #170526;
+        border: 2px dashed #ff00ff;
+        border-radius: 8px;
+        padding: 10px;
+        margin: 10px 0;
+        box-shadow: inset 0 0 10px rgba(255, 0, 255, 0.2);
+      }
+      .ability-title {
+        color: #ff00ff;
+        font-weight: bold;
+        font-size: 13px;
+        margin-bottom: 4px;
+        text-shadow: 0 0 8px rgba(255, 0, 255, 0.6);
+      }
+      .ability-desc {
+        color: #e0d0f0;
+        font-size: 11px;
+        line-height: 1.3;
+      }
+
+      #restart-btn {
+        display: none;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background-color: #ff1493;
+        color: #ffffff;
+        border: 2px solid #00ffff;
+        border-radius: 8px;
+        padding: 14px 28px;
+        font-family: "Courier New", Courier, monospace;
+        font-size: 18px;
+        font-weight: bold;
+        cursor: pointer;
+        box-shadow:
+          0 0 20px rgba(255, 20, 147, 0.9),
+          0 0 10px rgba(0, 255, 255, 0.8);
+        text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+        z-index: 10;
+      }
+      #restart-btn:hover {
+        background-color: #ff66b2;
+        box-shadow:
+          0 0 30px rgba(255, 102, 178, 1),
+          0 0 15px rgba(0, 255, 255, 1);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="main-game-column">
+      <div id="stats-panel">
+        <div>GEN: <span id="ui-gen" class="heart">1</span></div>
+        <div>LVL: <span id="ui-level" style="color: #ffffff">1</span></div>
+        <div>HP: <span id="ui-hp" style="color: #00ffcc">100/100</span></div>
+        <div>ATK: <span id="ui-atk" class="sword">15</span></div>
+        <div>TURNS LEFT: <span id="ui-age" class="age">30</span></div>
+        <div>
+          STATUS: <span id="ui-status" style="color: #ffffff">Single</span>
+        </div>
+      </div>
+
+      <div id="game-container">
+        <canvas id="gameCanvas" width="500" height="500"></canvas>
+        <button id="restart-btn" onclick="resetGame()">TRY AGAIN 🔄</button>
+      </div>
+    </div>
+
+    <div id="sidebar-column">
+      <h1>Biological Clock</h1>
+      <div class="subtitle">The Kiss, Marry, Kill Roguelike</div>
+
+      <div id="controls-info">
+        <span class="control-line">
+          <span class="key">▲</span><span class="key">▼</span
+          ><span class="key">◄</span><span class="key">►</span> Move
+        </span>
+        <span class="control-line">
+          Bump Enemy: <span class="sword"><b>KILL ⚔️</b></span>
+        </span>
+        <span class="control-line">
+          <span class="key">M</span> (Same Lvl):
+          <span class="ring"><b>MARRY 💍</b></span>
+        </span>
+        <span class="control-line">
+          <span class="key">F</span> (Married):
+          <span class="heart"><b>Kiss 👩‍❤️‍💋‍👨</b></span>
+        </span>
+        <span class="control-line">
+          <span class="key">D</span> (Married):
+          <span style="color: #ff5588"><b>DIVORCE 💔</b></span>
+        </span>
+
+        <div class="special-ability-card">
+          <div class="ability-title">
+            <span class="key">S</span>
+            <span id="ability-name">SPECIAL POWER</span>
+          </div>
+          <div class="ability-desc" id="ability-desc">
+            Select a character class to view special powers.
+          </div>
+        </div>
+
+        <span
+          style="
+            color: #ffe600;
+            font-size: 11px;
+            display: block;
+            margin-bottom: 6px;
+          "
+          >⏳ <b>BIOLOGICAL CLOCK:</b> You have 30 turns per generation! You
+          MUST marry & breed before aging out!</span
+        >
+        <span style="color: #ff66b2; font-size: 11px; display: block"
+          >⚠️ NARROW PATHS: You cannot fit side-by-side! You must Kiss to merge
+          or get a divorce.</span
+        >
+      </div>
+    </div>
+
+    <script>
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const restartBtn = document.getElementById("restart-btn");
+
+      const COLS = 13;
+      const ROWS = 13;
+      const TILE_SIZE = canvas.width / COLS;
+
+      const TURNS_PER_GEN = 30;
+      let turnsRemaining = TURNS_PER_GEN;
+
+      let particles = [];
+
+      let player = {
+        x: 6,
+        y: 11,
+        level: 1,
+        hp: 100,
+        maxHp: 100,
+        atk: 15,
+        generation: 1,
+        married: false,
+        spouse: null,
+      };
+
+      let enemies = [];
+      let map = [];
+      let cameraY = 0;
+      let logMessage = "Welcome. Move UP to begin your legacy.";
+      let logColor = "#fff";
+
+      const monsterEmojis = [
+        "👹",
+        "👺",
+        "👻",
+        "👽",
+        "🤖",
+        "🧛",
+        "🧟",
+        "🐺",
+        "🦂",
+        "🐍",
+      ];
+
+      const HERO_CLASSES = [
+        {
+          emoji: "🤵",
+          name: "Groom",
+          power: "Bachelor Flash",
+          desc: "Teleport 2 tiles forward & blind nearby monsters, lowering their ATK.",
+        },
+        {
+          emoji: "👑",
+          name: "Royalty",
+          power: "Royal Decree",
+          desc: "Stun ALL visible enemies on screen for 1 turn with majestic presence.",
+        },
+        {
+          emoji: "🧙",
+          name: "Wizard",
+          power: "Arcane Singularity",
+          desc: "Suck all nearby enemies close and blast them with magic damage.",
+        },
+        {
+          emoji: "🧝",
+          name: "Elf",
+          power: "Nature's Bloom",
+          desc: "Instantly heal +50 HP and permanently increase your Max HP by +15.",
+        },
+        {
+          emoji: "🦸",
+          name: "Superhero",
+          power: "Laser Supernova",
+          desc: "Fire an explosive screen-wide laser, damaging EVERY enemy.",
+        },
+        {
+          emoji: "🥷",
+          name: "Ninja",
+          power: "Shadow Strike",
+          desc: "Teleport behind the nearest enemy and backstab them for 3x ATK!",
+        },
+        {
+          emoji: "👼",
+          name: "Angel",
+          power: "Divine Time-Bend",
+          desc: "Reverse time itself! Rewind your Biological Clock by +15 Turns.",
+        },
+        {
+          emoji: "🦄",
+          name: "Unicorn",
+          power: "Rainbow Dash",
+          desc: "Dash 3 tiles forward, obliterating all walls & enemies in path!",
+        },
+        {
+          emoji: "🦁",
+          name: "Apex Lion",
+          power: "Roar of Majesty",
+          desc: "Terrify enemies around you, pushing them back and lowering stats.",
+        },
+        {
+          emoji: "🔮",
+          name: "Oracle",
+          power: "Fate Swap",
+          desc: "Siphon health directly from the highest HP enemy on screen.",
+        },
+      ];
+
+      const prefixes = [
+        "Lilith",
+        "Chad",
+        "Gorgon",
+        "Vixen",
+        "Brutus",
+        "Slayer",
+        "Cupid",
+        "Desdemona",
+        "Venus",
+      ];
+      const suffixes = [
+        "the Lewd",
+        "the Vile",
+        "V",
+        "the Destroyer",
+        "MD",
+        "the Fertile",
+        "the Pure",
+      ];
+
+      function getCurrentClass() {
+        let index = (player.generation - 1) % HERO_CLASSES.length;
+        return HERO_CLASSES[index];
+      }
+
+      function createParticle(
+        x,
+        y,
+        color,
+        size,
+        speedX,
+        speedY,
+        life,
+        shape = "circle",
+      ) {
+        particles.push({
+          x: x,
+          y: y,
+          color: color,
+          size: size,
+          speedX: speedX,
+          speedY: speedY,
+          life: life,
+          maxLife: life,
+          shape: shape,
+        });
+      }
+
+      function spawnParticleBurst(tileX, tileY, colors, count = 25) {
+        let px = tileX * TILE_SIZE + TILE_SIZE / 2;
+        let py = tileY * TILE_SIZE + TILE_SIZE / 2;
+        for (let i = 0; i < count; i++) {
+          let angle = Math.random() * Math.PI * 2;
+          let speed = Math.random() * 4 + 1;
+          let color = colors[Math.floor(Math.random() * colors.length)];
+          createParticle(
+            px,
+            py,
+            color,
+            Math.random() * 6 + 3,
+            Math.cos(angle) * speed,
+            Math.sin(angle) * speed,
+            Math.random() * 20 + 15,
+            Math.random() < 0.3 ? "star" : "circle",
+          );
+        }
+      }
+
+      function triggerSpecialAbility() {
+        if (player.hp <= 0 || turnsRemaining <= 0) return;
+
+        let cls = getCurrentClass();
+        let pX = player.x;
+        let pY = player.y;
+
+        switch (cls.name) {
+          case "Groom":
+            player.y = Math.max(1, player.y - 2);
+            spawnParticleBurst(
+              player.x,
+              player.y,
+              ["#ffffff", "#ff66b2", "#ff00ff"],
+              35,
+            );
+            enemies.forEach((e) => {
+              if (
+                Math.abs(e.x - player.x) <= 2 &&
+                Math.abs(e.y - player.y) <= 2
+              ) {
+                e.atk = Math.max(1, e.atk - 4);
+              }
+            });
+            logMessage =
+              "✨ Bachelor Flash! Teleported forward & blinded enemies!";
+            logColor = "#ff00ff";
+            break;
+
+          case "Royalty":
+            enemies.forEach((e) => {
+              e.stunned = true;
+              spawnParticleBurst(
+                e.x,
+                e.y,
+                ["#ffe600", "#ffaa00", "#ffffff"],
+                15,
+              );
+            });
+            spawnParticleBurst(player.x, player.y, ["#ffe600", "#ffffff"], 40);
+            logMessage = "👑 Royal Decree! Stunned all enemies on screen!";
+            logColor = "#ffe600";
+            break;
+
+          case "Wizard":
+            spawnParticleBurst(
+              player.x,
+              player.y,
+              ["#9900ff", "#00ffff", "#ff00ff"],
+              50,
+            );
+            enemies.forEach((e) => {
+              e.x = Math.sign(player.x - e.x) + e.x;
+              e.y = Math.sign(player.y - e.y) + e.y;
+              e.hp -= Math.floor(player.atk * 1.2);
+            });
+            enemies = enemies.filter((e) => e.hp > 0);
+            logMessage = "🔮 Arcane Singularity pulled & damaged enemies!";
+            logColor = "#00ffff";
+            break;
+
+          case "Elf":
+            player.maxHp += 15;
+            player.hp = Math.min(player.maxHp, player.hp + 50);
+            spawnParticleBurst(
+              player.x,
+              player.y,
+              ["#00ff66", "#33ff99", "#ffffff"],
+              45,
+            );
+            logMessage =
+              "🧝 Nature's Bloom restored 50 HP and increased Max HP!";
+            logColor = "#00ff66";
+            break;
+
+          case "Superhero":
+            for (let i = 0; i < COLS; i++) {
+              spawnParticleBurst(
+                i,
+                player.y,
+                ["#ff0000", "#ffcc00", "#ffffff"],
+                8,
+              );
+            }
+            enemies.forEach((e) => {
+              e.hp -= player.atk * 2;
+              spawnParticleBurst(e.x, e.y, ["#ff0000", "#ffaa00"], 20);
+            });
+            enemies = enemies.filter((e) => e.hp > 0);
+            logMessage = "🦸 LASER SUPERNOVA blasted every enemy on screen!";
+            logColor = "#ff3333";
+            break;
+
+          case "Ninja":
+            if (enemies.length > 0) {
+              let target = enemies[0];
+              enemies.forEach((e) => {
+                let dist = Math.abs(e.x - player.x) + Math.abs(e.y - player.y);
+                let targetDist =
+                  Math.abs(target.x - player.x) + Math.abs(target.y - player.y);
+                if (dist < targetDist) target = e;
+              });
+              player.x = target.x;
+              player.y = Math.min(ROWS - 1, target.y + 1);
+              target.hp -= player.atk * 3;
+              spawnParticleBurst(
+                target.x,
+                target.y,
+                ["#333333", "#ff0055", "#ffffff"],
+                40,
+              );
+              logMessage = `🥷 Shadow Strike backstabbed ${target.name} for triple damage!`;
+              logColor = "#ff0055";
+              enemies = enemies.filter((e) => e.hp > 0);
+            } else {
+              logMessage = "🥷 Shadow Strike failed - no targets in sight!";
+              logColor = "#aaa";
+            }
+            break;
+
+          case "Angel":
+            turnsRemaining = Math.min(TURNS_PER_GEN + 10, turnsRemaining + 15);
+            spawnParticleBurst(
+              player.x,
+              player.y,
+              ["#ffffff", "#00ffff", "#ffe600"],
+              50,
+            );
+            logMessage = "👼 Divine Time-Bend granted +15 extra turns!";
+            logColor = "#00ffff";
+            break;
+
+          case "Unicorn":
+            for (let step = 1; step <= 3; step++) {
+              let targetY = Math.max(0, player.y - step);
+              map[targetY][player.x] = 0;
+              spawnParticleBurst(
+                player.x,
+                targetY,
+                [
+                  "#ff0000",
+                  "#ff7f00",
+                  "#ffff00",
+                  "#00ff00",
+                  "#0000ff",
+                  "#8b00ff",
+                ],
+                12,
+              );
+              enemies = enemies.filter(
+                (e) => !(e.x === player.x && e.y === targetY),
+              );
+            }
+            player.y = Math.max(0, player.y - 3);
+            logMessage = "🦄 Rainbow Dash smashed through walls and enemies!";
+            logColor = "#ff00ff";
+            break;
+
+          case "Apex Lion":
+            enemies.forEach((e) => {
+              if (
+                Math.abs(e.x - player.x) <= 2 &&
+                Math.abs(e.y - player.y) <= 2
+              ) {
+                e.y = Math.min(ROWS - 1, e.y + 2);
+                e.atk = Math.max(1, e.atk - 3);
+                spawnParticleBurst(e.x, e.y, ["#ffaa00", "#ff5500"], 20);
+              }
+            });
+            spawnParticleBurst(player.x, player.y, ["#ffaa00", "#ffffff"], 40);
+            logMessage = "🦁 Apex Roar terrified nearby enemies backward!";
+            logColor = "#ffaa00";
+            break;
+
+          case "Oracle":
+            if (enemies.length > 0) {
+              let strongest = enemies.reduce(
+                (max, e) => (e.hp > max.hp ? e : max),
+                enemies[0],
+              );
+              let drain = Math.floor(strongest.hp * 0.5);
+              strongest.hp -= drain;
+              player.hp = Math.min(player.maxHp, player.hp + drain);
+              spawnParticleBurst(
+                strongest.x,
+                strongest.y,
+                ["#9900ff", "#ff00ff"],
+                25,
+              );
+              spawnParticleBurst(
+                player.x,
+                player.y,
+                ["#00ffcc", "#ffffff"],
+                25,
+              );
+              logMessage = `🔮 Fate Swap siphoned ${drain} HP from ${strongest.name}!`;
+              logColor = "#9900ff";
+              enemies = enemies.filter((e) => e.hp > 0);
+            } else {
+              logMessage = "🔮 Oracle found no fate to swap!";
+              logColor = "#aaa";
+            }
+            break;
+        }
+
+        consumeTurn();
+        updateUI();
+      }
+
+      function consumeTurn() {
+        turnsRemaining--;
+        if (turnsRemaining <= 0) {
+          turnsRemaining = 0;
+          logMessage = "👴 TOO OLD! You aged out without leaving an heir.";
+          logColor = "#ff3399";
+          restartBtn.style.display = "block";
+        }
+      }
+
+      function generateName() {
+        return (
+          prefixes[Math.floor(Math.random() * prefixes.length)] +
+          " " +
+          suffixes[Math.floor(Math.random() * suffixes.length)]
+        );
+      }
+
+      function generateRow(absoluteRow) {
+        let row = [];
+        let isBottleneck = absoluteRow % 6 === 0 && absoluteRow !== 0;
+        let safeWidth = isBottleneck ? 1 : 3;
+        let center = Math.floor(COLS / 2);
+
+        for (let x = 0; x < COLS; x++) {
+          if (x === 0 || x === COLS - 1) {
+            row.push(1);
+          } else if (isBottleneck && Math.abs(x - center) >= safeWidth) {
+            row.push(1);
+          } else if (
+            !isBottleneck &&
+            Math.random() < 0.12 &&
+            Math.abs(x - center) > 1
+          ) {
+            row.push(1);
+          } else {
+            row.push(0);
+          }
+        }
+        return row;
+      }
+
+      function initMap() {
+        map = [];
+        for (let y = 0; y < ROWS; y++) {
+          if (y > 9) {
+            let row = new Array(COLS).fill(0);
+            row[0] = 1;
+            row[COLS - 1] = 1;
+            map.push(row);
+          } else {
+            map.push(generateRow(ROWS - y));
+          }
+        }
+        spawnEnemies();
+      }
+
+      function spawnEnemies() {
+        enemies = [];
+        for (let y = 1; y < 8; y++) {
+          if (Math.random() < 0.45) {
+            let validX = [];
+            for (let x = 1; x < COLS - 1; x++) {
+              if (map[y][x] === 0) validX.push(x);
+            }
+            if (validX.length > 0) {
+              let x = validX[Math.floor(Math.random() * validX.length)];
+              let enemyLvl =
+                player.level +
+                (Math.random() < 0.3 ? 1 : Math.random() < 0.2 ? -1 : 0);
+              if (enemyLvl < 1) enemyLvl = 1;
+
+              enemies.push({
+                x: x,
+                y: y,
+                level: enemyLvl,
+                hp: 30 + enemyLvl * 10,
+                atk: 8 + enemyLvl * 3,
+                emoji:
+                  monsterEmojis[
+                    Math.floor(Math.random() * monsterEmojis.length)
+                  ],
+                name: generateName(),
+                stunned: false,
+              });
+            }
+          }
+        }
+      }
+
+      function scrollMap() {
+        map.pop();
+        cameraY++;
+
+        let newRow = generateRow(ROWS + cameraY);
+        map.unshift(newRow);
+
+        enemies.forEach((e) => e.y++);
+        enemies = enemies.filter((e) => e.y < ROWS);
+
+        if (Math.random() < 0.4) {
+          let validX = [];
+          for (let x = 1; x < COLS - 1; x++) {
+            if (map[0][x] === 0) validX.push(x);
+          }
+          if (validX.length > 0) {
+            let x = validX[Math.floor(Math.random() * validX.length)];
+            let enemyLvl = Math.max(
+              1,
+              player.level + Math.floor(Math.random() * 3) - 1,
+            );
+            enemies.push({
+              x: x,
+              y: 0,
+              level: enemyLvl,
+              hp: 30 + enemyLvl * 10,
+              atk: 8 + enemyLvl * 3,
+              emoji:
+                monsterEmojis[Math.floor(Math.random() * monsterEmojis.length)],
+              name: generateName(),
+              stunned: false,
+            });
+          }
+        }
+      }
+
+      function updateUI() {
+        document.getElementById("ui-gen").innerText = player.generation;
+        document.getElementById("ui-level").innerText = player.level;
+        document.getElementById("ui-hp").innerText =
+          player.hp + "/" + player.maxHp;
+        document.getElementById("ui-atk").innerText = player.atk;
+        document.getElementById("ui-age").innerText = turnsRemaining;
+
+        let statusText = "Single";
+        if (player.married) {
+          statusText = `💍 With ${player.spouse.name} (Lvl ${player.spouse.level})`;
+        }
+        document.getElementById("ui-status").innerText = statusText;
+
+        let heroClass = getCurrentClass();
+        document.getElementById("ability-name").innerText = heroClass.power;
+        document.getElementById("ability-desc").innerText = heroClass.desc;
+      }
+
+      function updateParticles() {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          let p = particles[i];
+          p.x += p.speedX;
+          p.y += p.speedY;
+          p.life--;
+          p.size *= 0.95;
+
+          if (p.life <= 0 || p.size <= 0.2) {
+            particles.splice(i, 1);
+          }
+        }
+      }
+
+      function drawParticles() {
+        particles.forEach((p) => {
+          ctx.save();
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = p.life / p.maxLife;
+
+          if (p.shape === "star") {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        });
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for (let y = 0; y < ROWS; y++) {
+          for (let x = 0; x < COLS; x++) {
+            if (map[y][x] === 1) {
+              ctx.fillStyle = "#e05297";
+              ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+              ctx.strokeStyle = "#12061c";
+              ctx.strokeRect(
+                x * TILE_SIZE,
+                y * TILE_SIZE,
+                TILE_SIZE,
+                TILE_SIZE,
+              );
+            } else {
+              ctx.fillStyle = "#2b123a";
+              ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            }
+          }
+        }
+
+        enemies.forEach((e) => {
+          ctx.font = `${TILE_SIZE * 0.6}px serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(
+            e.emoji,
+            e.x * TILE_SIZE + TILE_SIZE / 2,
+            e.y * TILE_SIZE + TILE_SIZE / 2 - 4,
+          );
+
+          ctx.save();
+          ctx.shadowColor = "#000000";
+          ctx.shadowBlur = 4;
+          ctx.shadowOffsetX = 1;
+          ctx.shadowOffsetY = 1;
+          ctx.fillStyle = e.stunned ? "#00ffff" : "#ffe600";
+          ctx.font = "bold 13px monospace";
+          ctx.fillText(
+            `${e.stunned ? "💫" : ""}L:${e.level} H:${e.hp}`,
+            e.x * TILE_SIZE + TILE_SIZE / 2,
+            e.y * TILE_SIZE + TILE_SIZE - 6,
+          );
+          ctx.restore();
+        });
+
+        let currentHeroClass = getCurrentClass();
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        if (!player.married) {
+          ctx.font = `${TILE_SIZE * 0.7}px serif`;
+          ctx.fillText(
+            currentHeroClass.emoji,
+            player.x * TILE_SIZE + TILE_SIZE / 2,
+            player.y * TILE_SIZE + TILE_SIZE / 2,
+          );
+        } else {
+          ctx.font = `${TILE_SIZE * 0.6}px serif`;
+          ctx.fillText(
+            currentHeroClass.emoji,
+            player.x * TILE_SIZE + TILE_SIZE / 2,
+            player.y * TILE_SIZE + TILE_SIZE / 2,
+          );
+          let bx = player.x + 1;
+          ctx.fillText(
+            "👰",
+            bx * TILE_SIZE + TILE_SIZE / 2,
+            player.y * TILE_SIZE + TILE_SIZE / 2,
+          );
+        }
+
+        drawParticles();
+
+        ctx.fillStyle = "rgba(35, 11, 54, 0.95)";
+        ctx.fillRect(0, 0, canvas.width, 24);
+        ctx.fillStyle = logColor;
+        ctx.font = "bold 12px Courier New";
+        ctx.textAlign = "left";
+        ctx.fillText(" 💬 " + logMessage, 6, 12);
+
+        if (turnsRemaining <= 0) {
+          ctx.fillStyle = "rgba(18, 6, 28, 0.85)";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = "#ff3399";
+          ctx.font = "bold 28px Courier New";
+          ctx.textAlign = "center";
+          ctx.fillText(
+            "BLOODLINE ENDED!",
+            canvas.width / 2,
+            canvas.height / 2 - 50,
+          );
+        }
+      }
+
+      function gameLoop() {
+        updateParticles();
+        draw();
+        requestAnimationFrame(gameLoop);
+      }
+
+      function isWall(x, y) {
+        if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return true;
+        return map[y][x] === 1;
+      }
+
+      function canMoveTo(nx, ny) {
+        if (isWall(nx, ny)) return false;
+        if (player.married && isWall(nx + 1, ny)) {
+          logMessage = "⛔ BLOCKAGE: Space narrow! Press [F] to Kiss / Merge!";
+          logColor = "#ff3399";
+          return false;
+        }
+        return true;
+      }
+
+      function handleCombat(enemy, index) {
+        enemy.hp -= player.atk;
+        spawnParticleBurst(enemy.x, enemy.y, ["#ff0055", "#ffaa00"], 15);
+        logMessage = `⚔️ Hit ${enemy.name} for ${player.atk} DMG!`;
+        logColor = "#ff66b2";
+
+        if (enemy.hp <= 0) {
+          logMessage = `☠️ Slayed ${enemy.name}! Level Up!`;
+          player.level += 1;
+          player.atk += 3;
+          player.maxHp += 10;
+          player.hp = Math.min(player.maxHp, player.hp + 25);
+          enemies.splice(index, 1);
+        } else {
+          if (enemy.stunned) {
+            enemy.stunned = false;
+            logMessage += ` Target was stunned & couldn't retaliate!`;
+          } else {
+            player.hp -= enemy.atk;
+            logMessage += ` Countered for ${enemy.atk} DMG!`;
+            if (player.hp <= 0) {
+              logMessage = "💀 WRONG MOVE. YOU DIED.";
+              logColor = "#ff3399";
+              restartBtn.style.display = "block";
+            }
+          }
+        }
+      }
+
+      function tryMarry() {
+        if (player.hp <= 0 || turnsRemaining <= 0) return;
+        if (player.married) {
+          logMessage = "Already married! Simplify your assets first.";
+          logColor = "#ffe600";
+          return;
+        }
+
+        let vectors = [
+          { dx: 0, dy: -1 },
+          { dx: 0, dy: 1 },
+          { dx: -1, dy: 0 },
+          { dx: 1, dy: 0 },
+        ];
+
+        for (let v of vectors) {
+          let tx = player.x + v.dx;
+          let ty = player.y + v.dy;
+          let idx = enemies.findIndex((e) => e.x === tx && e.y === ty);
+
+          if (idx !== -1) {
+            let target = enemies[idx];
+            if (target.level <= player.level) {
+              if (!isWall(player.x + 1, player.y)) {
+                player.married = true;
+                player.spouse = target;
+                enemies.splice(idx, 1);
+                spawnParticleBurst(
+                  player.x,
+                  player.y,
+                  ["#00ffff", "#ffffff", "#ff66b2"],
+                  35,
+                );
+                logMessage = `💍 Proposal Accepted by ${target.name}! Combined step enabled.`;
+                logColor = "#00ffff";
+                consumeTurn();
+                return;
+              } else {
+                logMessage = "No physical clearance to your right to propose!";
+                logColor = "#ffe600";
+                return;
+              }
+            } else {
+              logMessage = `💔 Rejected! Partner is Lvl ${target.level} (You require Lvl ${player.level}).`;
+              logColor = "#ff66b2";
+              consumeTurn();
+              return;
+            }
+          }
+        }
+        logMessage = "Nothing nearby to propose to.";
+      }
+
+      function tryDivorce() {
+        if (player.hp <= 0 || turnsRemaining <= 0) return;
+        if (!player.married) {
+          logMessage = "You can't get divorced if you aren't married!";
+          logColor = "#ffe600";
+          return;
+        }
+
+        logMessage = `💔 DIVORCE! ${player.spouse.name} took half your stats and spawned as an enemy!`;
+        logColor = "#ff5588";
+
+        player.atk = Math.max(5, Math.floor(player.atk / 2));
+
+        enemies.push({
+          x: player.x + 1,
+          y: player.y,
+          level: player.spouse.level + 1,
+          hp: player.spouse.hp,
+          atk: player.spouse.atk + 5,
+          emoji: "🤬",
+          name: `${player.spouse.name} (The Bitter Ex)`,
+          stunned: false,
+        });
+
+        player.married = false;
+        player.spouse = null;
+        consumeTurn();
+      }
+
+      function tryBreed() {
+        if (player.hp <= 0 || turnsRemaining <= 0) return;
+        if (!player.married) {
+          logMessage = "Single characters cannot perform genetic merges!";
+          logColor = "#ffe600";
+          return;
+        }
+
+        player.generation += 1;
+        player.level = Math.max(player.level, player.spouse.level) + 1;
+        player.maxHp = Math.floor(
+          (player.maxHp + player.spouse.level * 25) / 1.4,
+        );
+        player.hp = player.maxHp;
+        player.atk = Math.floor((player.atk + player.spouse.atk) * 0.85);
+
+        turnsRemaining = TURNS_PER_GEN;
+
+        spawnParticleBurst(
+          player.x,
+          player.y,
+          ["#ff00ff", "#ff3399", "#ffffff", "#ffe600"],
+          60,
+        );
+
+        logMessage = `👩‍❤️‍💋‍👨 Kiss Fusion Successful! Gen ${player.generation} spawned! Clock Reset!`;
+        logColor = "#ff3399";
+
+        player.married = false;
+        player.spouse = null;
+      }
+
+      function movePlayer(dx, dy) {
+        if (player.hp <= 0 || turnsRemaining <= 0) return;
+
+        let nextX = player.x + dx;
+        let nextY = player.y + dy;
+
+        let enemyIndex = enemies.findIndex(
+          (e) =>
+            (e.x === nextX && e.y === nextY) ||
+            (player.married && e.x === nextX + 1 && e.y === nextY),
+        );
+
+        if (enemyIndex !== -1) {
+          handleCombat(enemies[enemyIndex], enemyIndex);
+          consumeTurn();
+          updateUI();
+          return;
+        }
+
+        if (canMoveTo(nextX, nextY)) {
+          player.x = nextX;
+          player.y = nextY;
+
+          if (player.y < 4) {
+            scrollMap();
+            player.y++;
+          }
+          consumeTurn();
+        }
+
+        updateUI();
+      }
+
+      function resetGame() {
+        turnsRemaining = TURNS_PER_GEN;
+        particles = [];
+        player = {
+          x: 6,
+          y: 11,
+          level: 1,
+          hp: 100,
+          maxHp: 100,
+          atk: 15,
+          generation: 1,
+          married: false,
+          spouse: null,
+        };
+        cameraY = 0;
+        logMessage = "Welcome. Move UP to begin your legacy.";
+        logColor = "#fff";
+
+        restartBtn.style.display = "none";
+        initMap();
+        updateUI();
+      }
+
+      window.addEventListener("keydown", (e) => {
+        switch (e.key) {
+          case "ArrowUp":
+            e.preventDefault();
+            movePlayer(0, -1);
+            break;
+          case "ArrowDown":
+            e.preventDefault();
+            movePlayer(0, 1);
+            break;
+          case "ArrowLeft":
+            e.preventDefault();
+            movePlayer(-1, 0);
+            break;
+          case "ArrowRight":
+            e.preventDefault();
+            movePlayer(1, 0);
+            break;
+          case "m":
+          case "M":
+            tryMarry();
+            updateUI();
+            break;
+          case "f":
+          case "F":
+            tryBreed();
+            updateUI();
+            break;
+          case "d":
+          case "D":
+            tryDivorce();
+            updateUI();
+            break;
+          case "s":
+          case "S":
+            triggerSpecialAbility();
+            break;
+        }
+      });
+
+      initMap();
+      updateUI();
+      gameLoop();
+    </script>
+  </body>
+</html>

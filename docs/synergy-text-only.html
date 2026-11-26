@@ -1,0 +1,205 @@
+<!doctype html>
+
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Balanced Synergy System Demo</title>
+    <style>
+      body {
+        font-family: Arial;
+        padding: 20px;
+        background: #111;
+        color: #eee;
+      }
+      h1,
+      h2 {
+        color: #6cf;
+      }
+      .stat {
+        margin: 8px 0;
+      }
+      button {
+        margin: 5px;
+        padding: 10px;
+        cursor: pointer;
+      }
+      .warning {
+        color: #f66;
+      }
+      .good {
+        color: #6f6;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Advanced Synergy System (Balanced)</h1>
+
+    <h2>Stats</h2>
+    <div class="stat">Points Remaining: <span id="points"></span></div>
+    <div class="stat">Strength: <span id="strength"></span></div>
+    <div class="stat">Fire: <span id="fire"></span></div>
+    <div class="stat">Crit Chance: <span id="crit"></span></div>
+
+    <h2>Effective Values (after synergies)</h2>
+    <div class="stat">Effective Strength: <span id="effStr"></span></div>
+    <div class="stat">Effective Fire: <span id="effFire"></span></div>
+    <div class="stat">Effective Crit: <span id="effCrit"></span></div>
+
+    <h2>Final Output</h2>
+    <div class="stat">Total Damage: <span id="damage"></span></div>
+    <div class="stat" id="buildNote"></div>
+
+    <h2>Upgrade</h2>
+    <button onclick="addStrength()">+ Strength</button>
+    <button onclick="addFire()">+ Fire</button>
+    <button onclick="addCrit()">+ Crit</button>
+    <button onclick="resetAll()">Reset</button>
+
+    <script>
+      // ----------------------
+      // BASE VARIABLES
+      // ----------------------
+      let baseDamage = 10;
+      let strength = 0;
+      let fire = 1;
+      let critChance = 0;
+      let points = 15;
+
+      // ----------------------
+      // BALANCING FUNCTIONS
+      // ----------------------
+
+      // Diminishing returns
+      function diminishing(value, scale) {
+        return value / (value + scale);
+      }
+
+      // Soft cap (smooth limit)
+      function softCap(value, cap, softness) {
+        return cap * (1 - Math.exp(-value / softness));
+      }
+
+      // ----------------------
+      // CORE CALCULATION
+      // ----------------------
+      function calculate() {
+        // --- SYNERGY 1: Strength → Fire (diminishing)
+        let effectiveFire = fire + diminishing(strength, 50) * 2;
+
+        // --- TRADEOFF: too much fire reduces crit efficiency
+        let critPenalty = Math.max(0, fire - 3) * 0.015;
+
+        // --- SYNERGY 2: Fire → Crit (soft capped)
+        let effectiveCrit = softCap(
+          critChance + effectiveFire * 0.02 - critPenalty,
+          1,
+          0.5,
+        );
+
+        // --- WEAK FEEDBACK: Crit → Strength (reduced loop)
+        let effectiveStrength = strength + effectiveCrit * 0.3;
+
+        // ----------------------
+        // BUCKET SYSTEM
+        // ----------------------
+
+        // Additive bucket
+        let additive = baseDamage + effectiveStrength;
+
+        // Multiplicative bucket (controlled)
+        let multiplier = 1 + effectiveCrit;
+
+        let damage = additive * effectiveFire * multiplier;
+
+        return {
+          damage,
+          effectiveFire,
+          effectiveCrit,
+          effectiveStrength,
+        };
+      }
+
+      // ----------------------
+      // UI UPDATE
+      // ----------------------
+      function updateUI() {
+        let result = calculate();
+
+        document.getElementById("points").innerText = points;
+        document.getElementById("strength").innerText = strength;
+        document.getElementById("fire").innerText = fire.toFixed(2);
+        document.getElementById("crit").innerText = critChance.toFixed(2);
+
+        document.getElementById("effStr").innerText =
+          result.effectiveStrength.toFixed(2);
+        document.getElementById("effFire").innerText =
+          result.effectiveFire.toFixed(2);
+        document.getElementById("effCrit").innerText =
+          result.effectiveCrit.toFixed(2);
+
+        document.getElementById("damage").innerText = result.damage.toFixed(2);
+
+        updateBuildNote(result);
+      }
+
+      // ----------------------
+      // BUILD FEEDBACK
+      // ----------------------
+      function updateBuildNote(result) {
+        let note = "";
+
+        if (fire > 6 && result.effectiveCrit < 0.3) {
+          note = "⚠️ Too much fire is hurting your crit (tradeoff kicking in)";
+        } else if (result.effectiveCrit > 0.6 && strength < 5) {
+          note = "⚠️ High crit but low base damage (glass cannon)";
+        } else if (strength > 10 && fire < 2) {
+          note = "⚠️ Strong but not scaling well (low synergy)";
+        } else if (result.damage > 200) {
+          note = "🔥 Strong synergy build!";
+        } else {
+          note = "Balanced build.";
+        }
+
+        document.getElementById("buildNote").innerText = note;
+      }
+
+      // ----------------------
+      // BUTTON ACTIONS
+      // ----------------------
+      function spendPoint() {
+        if (points <= 0) return false;
+        points--;
+        return true;
+      }
+
+      function addStrength() {
+        if (!spendPoint()) return;
+        strength += 2;
+        updateUI();
+      }
+
+      function addFire() {
+        if (!spendPoint()) return;
+        fire += 0.4;
+        updateUI();
+      }
+
+      function addCrit() {
+        if (!spendPoint()) return;
+        critChance += 0.05;
+        updateUI();
+      }
+
+      function resetAll() {
+        strength = 0;
+        fire = 1;
+        critChance = 0;
+        points = 15;
+        updateUI();
+      }
+
+      // INIT
+      updateUI();
+    </script>
+  </body>
+</html>

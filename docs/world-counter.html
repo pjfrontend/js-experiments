@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>World Counter Reimagined</title>
+<style>
+body{margin:0;background:#0d0d0d;color:#eee;font-family:Arial,sans-serif;height:100vh;overflow:hidden;box-sizing:border-box;padding:10px}
+#wrap{max-width:1200px;margin:auto;height:100%;display:flex;flex-direction:column;justify-content:space-between}
+h1{color:#7cff7c;margin:0 0 10px 0;font-size:24px;text-align:center}
+.grid{display:grid;grid-template-columns:1fr 320px;gap:15px;flex-grow:1;min-height:0}
+.panel{background:#1a1a1a;border:1px solid #333;border-radius:8px;padding:12px;display:flex;flex-direction:column;min-height:0}
+.panel h3{margin-top:0;margin-bottom:10px;font-size:16px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}
+.stat{background:#222;padding:8px;border-radius:6px;text-align:center}
+.big{font-size:20px;font-weight:bold}
+button{width:100%;margin:3px 0;padding:8px;background:#2b2b2b;color:white;border:1px solid #444;cursor:pointer;font-size:12px;border-radius:4px}
+button:hover{background:#3b3b3b}
+#log{flex-grow:1;overflow-y:auto;background:black;padding:10px;font-family:monospace;font-size:13px;border-radius:4px;border:1px solid #222}
+.goal{color:#ffd700}
+.good{color:#7cff7c}
+.bad{color:#ff6b6b}
+.game-over{font-size:16px;font-weight:bold;border:2px solid;padding:8px;margin-bottom:10px;text-align:center}
+#status{margin-top:auto;padding-top:10px;font-size:13px}
+</style>
+</head>
+<body>
+<div id="wrap">
+<h1>WORLD COUNTER: CIVILIZATION</h1>
+
+<div class="stats">
+<div class="stat">Year<div class="big" id="year"></div></div>
+<div class="stat">Population<div class="big" id="pop"></div></div>
+<div class="stat">Money<div class="big" id="money"></div></div>
+<div class="stat">Pollution<div class="big" id="pollution"></div></div>
+</div>
+
+<div class="grid">
+<div class="panel">
+<h3>World Events</h3>
+<div id="log"></div>
+</div>
+
+<div class="panel">
+<h3>Actions</h3>
+
+<button onclick="industry()">Industrial Boom<br>+$200M/year, +20 Pollution</button>
+
+<button onclick="green()">Green Transition<br>-$50M/year, -35 Pollution</button>
+
+<button onclick="health()">Healthcare Expansion<br>Population grows faster</button>
+
+<h3 style="margin-top:10px; margin-bottom:5px;">Megaprojects</h3>
+
+<button onclick="project('moon')">Moon Base ($5000M)</button>
+<button onclick="project('fusion')">Fusion Power ($12000M)</button>
+<button onclick="project('mars')">Mars Colony ($25000M)</button>
+
+<div id="status"></div>
+</div>
+</div>
+</div>
+
+<script>
+const s={
+year:1950,
+population:2500,
+money:500,
+pollution:100,
+income:80,
+growth:.018,
+moon:false,
+fusion:false,
+mars:false,
+alive:true
+};
+
+function log(t,c=""){
+document.getElementById("log").innerHTML=
+`<div class="${c}">[${s.year}] ${t}</div>`+document.getElementById("log").innerHTML;
+}
+
+function update(){
+year.textContent=s.year;
+pop.textContent=Math.floor(s.population)+"M";
+money.textContent="$"+Math.floor(s.money)+"M";
+pollution.textContent=Math.floor(s.pollution);
+status.innerHTML=`
+<p class="goal" style="margin:5px 0 2px 0">Goals:</p>
+Moon Base: ${s.moon?"✓":"✗"}<br>
+Fusion: ${s.fusion?"✓":"✗"}<br>
+Mars Colony: ${s.mars?"✓":"✗"}
+`;
+}
+
+function industry(){
+if(!s.alive) return;
+s.income+=200;
+s.pollution+=20;
+log("Industrial expansion approved.","good");
+}
+
+function green(){
+if(!s.alive) return;
+s.income=Math.max(10,s.income-50);
+s.pollution=Math.max(0,s.pollution-35);
+log("Green transition enacted.","good");
+}
+
+function health(){
+if(!s.alive) return;
+s.growth+=0.003;
+log("Healthcare expanded. Population growth increased.","good");
+}
+
+function project(type){
+if(!s.alive) return;
+if(type==="moon" && !s.moon && s.money>=5000){
+s.money-=5000;s.moon=true;
+log("Moon Base completed.","goal");
+}
+if(type==="fusion" && !s.fusion && s.money>=12000){
+s.money-=12000;s.fusion=true;
+s.income+=500;
+s.pollution=Math.max(0,s.pollution-300);
+log("Fusion Power online.","goal");
+}
+if(type==="mars" && !s.mars && s.money>=25000){
+s.money-=25000;s.mars=true;
+log("Mars Colony launched.","goal");
+}
+update();
+}
+
+function randomEvent(){
+let r=Math.random();
+
+if(r<0.08){
+log("Oil discovery! +$1000M","good");
+s.money+=1000;
+s.pollution+=80;
+}
+else if(r<0.14){
+log("Global pandemic reduces population.","bad");
+s.population*=0.92;
+}
+else if(r<0.20){
+log("AI breakthrough boosts economy.","good");
+s.income+=150;
+}
+}
+
+function tick(){
+if(!s.alive)return;
+
+s.year++;
+s.money+=s.income;
+s.population+=s.population*s.growth;
+s.pollution+=s.population*0.002;
+
+if(Math.random()<0.12) randomEvent();
+
+if(s.pollution>2000){
+log("Climate catastrophe! Massive losses.","bad");
+s.population*=0.85;
+s.money*=0.8;
+}
+
+if(s.population<100){
+log("CRITICAL: Civilization collapsed. Game Over.","bad game-over");
+s.alive=false;
+update();
+return;
+}
+
+if(s.moon && s.fusion && s.mars){
+log("VICTORY! Humanity became a multi-planet civilization!","good game-over");
+s.alive=false;
+update();
+return;
+}
+
+update();
+}
+
+update();
+log("Humanity enters the atomic age.");
+setInterval(tick,1000);
+</script>
+</body>
+</html>

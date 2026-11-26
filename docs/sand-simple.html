@@ -1,0 +1,116 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Falling Sand</title>
+    <style>
+      body {
+        background: #222;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        margin: 0;
+      }
+      canvas {
+        border: 2px solid #555;
+        background: #000;
+        cursor: crosshair;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+
+    <script>
+      const size = 200;
+      let grid = Array(size)
+        .fill()
+        .map(() => Array(size).fill(0));
+
+      const canvas = document.getElementById("c");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+
+      // Add sand when mouse is pressed or dragged
+      let isMouseDown = false;
+      canvas.addEventListener("mousedown", () => (isMouseDown = true));
+      window.addEventListener("mouseup", () => (isMouseDown = false));
+
+      canvas.addEventListener("mousemove", (e) => {
+        if (!isMouseDown) return;
+        const rect = canvas.getBoundingClientRect();
+        const mouseX = Math.floor(e.clientX - rect.left);
+        const mouseY = Math.floor(e.clientY - rect.top);
+
+        // Draw a 5x5 clump of sand instead of 1 pixel
+        for (let i = -2; i < 2; i++) {
+          for (let j = -2; j < 2; j++) {
+            if (grid[mouseY + i]?.[mouseX + j] === 0) {
+              grid[mouseY + i][mouseX + j] = 1;
+            }
+          }
+        }
+      });
+
+      function update() {
+        // Create a buffer to avoid moving the same grain multiple times in one frame
+        let nextGrid = grid.map((row) => [...row]);
+
+        for (let y = size - 2; y >= 0; y--) {
+          for (let x = 0; x < size; x++) {
+            if (grid[y][x] === 1) {
+              // 1. Move straight down
+              if (grid[y + 1][x] === 0) {
+                nextGrid[y][x] = 0;
+                nextGrid[y + 1][x] = 1;
+              }
+              // 2. Slide Diagonally
+              else {
+                let dir = Math.random() < 0.5 ? -1 : 1;
+                if (
+                  x + dir >= 0 &&
+                  x + dir < size &&
+                  grid[y + 1][x + dir] === 0
+                ) {
+                  nextGrid[y][x] = 0;
+                  nextGrid[y + 1][x + dir] = 1;
+                }
+              }
+            }
+          }
+        }
+        grid = nextGrid;
+      }
+
+      function draw() {
+        const imageData = ctx.createImageData(size, size);
+        const data = imageData.data;
+
+        for (let i = 0; i < size * size; i++) {
+          const y = Math.floor(i / size);
+          const x = i % size;
+          const idx = i * 4;
+
+          if (grid[y][x] === 1) {
+            data[idx] = 227; // Red
+            data[idx + 1] = 176; // Green
+            data[idx + 2] = 42; // Blue
+            data[idx + 3] = 255; // Alpha (Opacity)
+          } else {
+            data[idx + 3] = 0; // Transparent
+          }
+        }
+        ctx.putImageData(imageData, 0, 0);
+      }
+
+      function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      loop();
+    </script>
+  </body>
+</html>

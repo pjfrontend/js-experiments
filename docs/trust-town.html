@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Trust Town</title>
+    <style>
+      /* Reset and constrain the page to the screen height */
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font-family: Arial, sans-serif;
+        background: #1f2228;
+        color: #eee;
+        margin: 0;
+        padding: 15px;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden; /* Prevents overall page scrolling */
+      }
+
+      h1 {
+        margin: 0 0 10px 0;
+        font-size: 1.8rem;
+        text-align: center;
+      }
+
+      /* Header/Stats Panel */
+      .stats-panel {
+        background: #2a2f38;
+        padding: 10px 15px;
+        border-radius: 8px;
+        margin-bottom: 15px;
+        text-align: center;
+        font-weight: bold;
+        font-size: 1.1rem;
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+      }
+
+      .tax-warning {
+        color: #ff6b6b;
+        font-size: 0.95rem;
+        background: #3a2228;
+        padding: 4px 10px;
+        border-radius: 4px;
+        border: 1px solid #5a2e38;
+      }
+
+      /* Main Layout Grid */
+      .game-container {
+        display: grid;
+        grid-template-columns: 1.2fr 1fr;
+        gap: 15px;
+        flex: 1;
+        min-height: 0; /* Critical for inner scrolling/overflow constraints */
+      }
+
+      /* Left & Right Column Containers */
+      .col {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+
+      .panel {
+        background: #2a2f38;
+        padding: 15px;
+        border-radius: 8px;
+        margin-bottom: 15px;
+        display: flex;
+        flex-direction: column;
+      }
+      .panel:last-child {
+        margin-bottom: 0;
+      }
+      .panel h3 {
+        margin: 0 0 10px 0;
+        font-size: 1.2rem;
+        border-bottom: 1px solid #3f4756;
+        padding-bottom: 5px;
+      }
+
+      /* NPCs Panel Specifics */
+      .npc-panel {
+        flex: 1;
+        min-height: 0;
+      }
+      #npcs {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+        overflow-y: auto;
+        padding-right: 5px;
+      }
+
+      /* Buttons */
+      button {
+        background: #3a414e;
+        color: #eee;
+        border: 1px solid #4f5868;
+        padding: 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        transition:
+          background 0.2s,
+          border-color 0.2s;
+        text-align: left;
+      }
+      button:hover:not(:disabled) {
+        background: #4a5262;
+        border-color: #707d93;
+      }
+      button:disabled {
+        background: #1c1e22;
+        color: #555;
+        border-color: #2c313a;
+        cursor: not-allowed;
+        opacity: 0.6;
+      }
+      .npcbtn {
+        width: 100%;
+      }
+      .npcbtn.selected-npc {
+        border-color: #4a90e2;
+        background: #334155;
+      }
+      .small {
+        font-size: 0.8em;
+        color: #bbb;
+        display: block;
+        margin-top: 4px;
+      }
+      button:disabled .small {
+        color: #555;
+      }
+
+      /* Action/Job Buttons Styling */
+      .action-btn {
+        padding: 10px 15px;
+        font-weight: bold;
+        text-align: center;
+        margin: 8px 4px 0 4px;
+      }
+      .btn-honest {
+        background: #2e6930;
+        border-color: #3e8e41;
+      }
+      .btn-honest:hover:not(:disabled) {
+        background: #3e8e41;
+      }
+      .btn-betray {
+        background: #8c2d2d;
+        border-color: #af3a3a;
+      }
+      .btn-betray:hover:not(:disabled) {
+        background: #af3a3a;
+      }
+
+      /* Dialog and Job heights */
+      #dialog {
+        min-height: 60px;
+        font-style: italic;
+        color: #ddd;
+      }
+      #job {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .job-details {
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Trust Town</h1>
+
+    <div class="stats-panel">
+      <div>Day: <span id="day"></span> / 30</div>
+      <div>Money: $<span id="money"></span></div>
+      <div class="tax-warning" id="tax-info">Next Tax: Day 7 ($100)</div>
+    </div>
+
+    <div class="game-container">
+      <div class="col">
+        <div class="panel npc-panel">
+          <h3>Townsfolk</h3>
+          <div id="npcs"></div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="panel" style="flex: 0 0 auto">
+          <h3>Dialogue</h3>
+          <div id="dialog">Select an active NPC from the left.</div>
+        </div>
+
+        <div class="panel" style="flex: 1">
+          <h3>Job Panel</h3>
+          <div id="job">
+            Select an NPC from the left to view available jobs.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const state = { day: 1, money: 20, selected: null, rumors: 0 };
+
+      const npcs = [
+        ["Farmer Joe", "Farmer", 20, 20, 20],
+        ["Baker Rose", "Baker", 30, 20, 40],
+        ["Fisher Tom", "Fisherman", 25, 25, 70],
+        ["Blacksmith Bran", "Blacksmith", 35, 20, 50],
+        ["Innkeeper Sara", "Innkeeper", 30, 25, 95],
+        ["Merchant Anna", "Merchant", 45, 40, 80],
+        ["Banker Victor", "Banker", 20, 30, 40],
+        ["Priest Miriam", "Priest", 35, 10, 90],
+        ["Noble Edwin", "Noble", 15, 20, 75],
+        ["Captain Hale", "Guard", 25, 15, 55],
+      ].map((n, i) => ({
+        id: i,
+        name: n[0],
+        role: n[1],
+        trust: n[2],
+        greed: n[3],
+        gossip: n[4],
+        timesHelped: 0,
+        timesBetrayed: 0,
+        totalValueHandled: 0,
+        recentlyBetrayed: false,
+      }));
+
+      // Define neighboring indices for the targeted gossip network chain
+      const gossipNetwork = {
+        0: [1, 4], // Farmer links to Baker, Innkeeper
+        1: [0, 4], // Baker links to Farmer, Innkeeper
+        2: [0, 5], // Fisherman links to Farmer, Merchant
+        3: [0, 5], // Blacksmith links to Farmer, Merchant
+        4: [1, 7], // Innkeeper links to Baker, Priest
+        5: [6, 9], // Merchant links to Banker, Guard
+        6: [5, 8], // Banker links to Merchant, Noble
+        7: [4, 8], // Priest links to Innkeeper, Noble
+        8: [6, 7], // Noble links to Banker, Priest
+        9: [5, 8], // Guard links to Merchant, Noble
+      };
+
+      const cards = [
+        { t: "I've heard very little about you.", u: (n) => 100 - n.trust },
+        { t: "Trust must be earned around here.", u: (n) => 90 - n.trust },
+        { t: "I don't hand valuables to strangers.", u: (n) => 85 - n.trust },
+        { t: "You seem capable enough.", u: (n) => 40 },
+        { t: "Business has been steady lately.", u: (n) => 35 },
+        { t: "I may have some work available.", u: (n) => n.trust },
+        {
+          t: "People speak of you from time to time.",
+          u: (n) => n.trust * 0.8,
+        },
+        { t: "I know I can rely on you.", u: (n) => n.trust * 1.5 },
+        { t: "Your reputation has been growing.", u: (n) => n.trust * 1.4 },
+        {
+          t: "Most people here trust your word.",
+          u: (n) => (n.trust > 70 ? 140 : 0),
+        },
+        {
+          t: "I'd trust you with my livelihood.",
+          u: (n) => (n.trust > 85 ? 180 : 0),
+        },
+        {
+          t: "Few people earn this level of confidence.",
+          u: (n) => (n.trust > 90 ? 200 : 0),
+        },
+        {
+          t: "If anyone asks, I'll vouch for you.",
+          u: (n) => (n.trust > 80 ? 170 : 0),
+        },
+        {
+          t: "I should never have trusted you.",
+          u: (n) => (n.recentlyBetrayed ? 250 : 0),
+        },
+        {
+          t: "We're finished doing business.",
+          u: (n) => (n.recentlyBetrayed ? 240 : 0),
+        },
+        {
+          t: "People have been talking.",
+          u: (n) => (state.rumors > 0 ? 110 : 0),
+        },
+        {
+          t: "Stories travel quickly around here.",
+          u: (n) => (state.rumors > 2 ? 140 : 0),
+        },
+        {
+          t: "You've done well for yourself.",
+          u: (n) => (state.money > 200 ? 120 : 0),
+        },
+        {
+          t: "Success seems to follow you.",
+          u: (n) => (state.money > 500 ? 170 : 0),
+        },
+        {
+          t: (n) => `You've delivered ${n.timesHelped} shipments for me.`,
+          u: (n) => n.timesHelped * 20,
+        },
+        {
+          t: (n) => `This is betrayal number ${n.timesBetrayed}.`,
+          u: (n) => (n.timesBetrayed > 0 ? 130 : 0),
+        },
+      ];
+
+      function getNextTax() {
+        if (state.day <= 7) return { day: 7, amount: 100 };
+        if (state.day <= 14) return { day: 14, amount: 350 };
+        if (state.day <= 21) return { day: 21, amount: 1000 };
+        return { day: 28, amount: 3000 };
+      }
+
+      function updateTaxDisplay() {
+        const tax = getNextTax();
+        const taxInfo = document.getElementById("tax-info");
+        if (state.day > 28) {
+          taxInfo.textContent = "No further taxes";
+          taxInfo.style.background = "#223a24";
+          taxInfo.style.borderColor = "#2e5a34";
+        } else {
+          taxInfo.textContent = `Tax Due Day ${tax.day}: $${tax.amount}`;
+        }
+      }
+
+      function pickDialogue(n) {
+        if (n.trust <= 0)
+          return (
+            n.name + ': "Get out of my sight. We have nothing to talk about."'
+          );
+        let best = "",
+          score = -1;
+        cards.forEach((c) => {
+          let s = c.u(n) + Math.random() * 20;
+          if (s > score) {
+            score = s;
+            best = typeof c.t === "function" ? c.t(n) : c.t;
+          }
+        });
+        return n.name + ': "' + best + '"';
+      }
+
+      function getJob(n) {
+        if (n.trust < 25)
+          return { title: "Small Delivery", value: 10, commission: 3 };
+        if (n.trust < 50)
+          return { title: "Market Sale", value: 50, commission: 10 };
+        if (n.trust < 75)
+          return { title: "Trade Caravan", value: 150, commission: 25 };
+        if (n.trust < 90)
+          return { title: "Large Consignment", value: 500, commission: 60 };
+        return { title: "Business Partnership", value: 1500, commission: 150 };
+      }
+
+      function selectNpc(id) {
+        if (npcs[id].trust <= 0) return; // Prevent selection of locked out NPCs
+        state.selected = npcs[id];
+        render();
+      }
+
+      function spreadGossip(victim) {
+        state.rumors++;
+        const neighbors = gossipNetwork[victim.id] || [];
+        neighbors.forEach((idx) => {
+          const target = npcs[idx];
+          if (target.trust > 0) {
+            // Neighbors lose trust proportional to the victim's gossip score
+            target.trust = Math.max(
+              0,
+              target.trust - Math.floor(victim.gossip * 0.4),
+            );
+          }
+        });
+      }
+
+      function honest() {
+        const n = state.selected;
+        const j = getJob(n);
+        state.money += j.commission;
+        n.trust = Math.min(100, n.trust + 10);
+        n.timesHelped++;
+        n.totalValueHandled += j.value;
+        n.recentlyBetrayed = false;
+        nextDay();
+      }
+
+      function betray() {
+        const n = state.selected;
+        const j = getJob(n);
+        state.money += j.value;
+        n.trust = 0; // Triggers instant lockout
+        n.timesBetrayed++;
+        n.recentlyBetrayed = true;
+        spreadGossip(n);
+        state.selected = null; // Deselect since they are now locked out
+        nextDay();
+      }
+
+      function nextDay() {
+        // Check Tax Collection points at the END of days 7, 14, 21, 28
+        if ([7, 14, 21, 28].includes(state.day)) {
+          const tax = getNextTax();
+          state.money -= tax.amount;
+          if (state.money < 0) {
+            endGame(true); // Game Over by Tax Bankruptcy
+            return;
+          }
+        }
+
+        state.day++;
+        if (state.day > 30) {
+          endGame(false);
+          return;
+        }
+        render();
+      }
+
+      function renderSelected() {
+        const n = state.selected;
+        if (!n || n.trust <= 0) {
+          document.getElementById("dialog").innerText = "Select an active NPC.";
+          document.getElementById("job").innerHTML =
+            "Select an NPC from the left to view available jobs.";
+          return;
+        }
+
+        document.getElementById("dialog").innerText = pickDialogue(n);
+        const j = getJob(n);
+        document.getElementById("job").innerHTML = `
+ <div class="job-details">
+   <b>${j.title}</b><br>
+   Goods Value: $${j.value}<br>
+   Commission: $${j.commission}<br>
+   Trust Level: ${n.trust}/100<br>
+   <span style="font-size:0.9em; color:#bbb">History -> Helped: ${n.timesHelped} | Betrayed: ${n.timesBetrayed}</span>
+ </div>
+ <div style="display: flex; gap: 10px; margin-top: 10px;">
+   <button class="action-btn btn-honest" style="flex:1;" onclick="honest()">Complete Honestly</button>
+   <button class="action-btn btn-betray" style="flex:1;" onclick="betray()">Keep The Money</button>
+ </div>`;
+      }
+
+      function render() {
+        day.textContent = state.day;
+        money.textContent = state.money;
+        updateTaxDisplay();
+
+        const npcsDiv = document.getElementById("npcs");
+        npcsDiv.innerHTML = npcs
+          .map((n) => {
+            const isSelected =
+              state.selected && state.selected.id === n.id
+                ? "selected-npc"
+                : "";
+            const isLockedOut = n.trust <= 0;
+            return `<button class="npcbtn ${isSelected}" ${isLockedOut ? "disabled" : ""} onclick="selectNpc(${n.id})">
+     ${n.name}<br>
+     <span class='small'>${isLockedOut ? "LOCKED OUT" : `${n.role} | Trust ${n.trust}`}</span>
+   </button>`;
+          })
+          .join("");
+
+        renderSelected();
+      }
+
+      function endGame(failedTax) {
+        let trusted = npcs.filter((n) => n.trust >= 50).length;
+        let reasonHTML = failedTax
+          ? `<h1 style="color:#ff6b6b;">Bankrupted by Tax Collector</h1><p>You failed to pay the weekly dues and were thrown in a debtor's dungeon.</p>`
+          : `<h1>Game Over (Day 30 Reached)</h1><p>You survived the run! Let's look at your final legacy.</p>`;
+
+        document.body.innerHTML = `
+ <div class="panel" style="max-width: 600px; margin: 50px auto; text-align: center; overflow-y: auto; max-height: 90vh;">
+   ${reasonHTML}
+   <p>Final Money: <b>$${state.money}</b></p>
+   <p>Trusted NPCs: <b>${trusted}/10</b></p>
+   <p>Rumors Generated: <b>${state.rumors}</b></p>
+   <h3>NPC Final Status</h3>
+   <pre style="text-align: left; background: #1f2228; padding: 10px; border-radius: 4px; font-family: monospace;">${npcs.map((n) => `${n.name} (${n.role}): ${n.trust <= 0 ? "LOCKED OUT" : `Trust ${n.trust}`}, Helped ${n.timesHelped}, Betrayed ${n.timesBetrayed}`).join("\n")}</pre>
+   <button class="action-btn btn-honest" style="text-align:center; width: 100%; margin: 10px 0 0 0;" onclick="location.reload()">Play Again</button>
+ </div>`;
+      }
+
+      render();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,362 @@
+<!doctype html>
+<html>
+  <body
+    style="
+      margin: 0;
+      background: #111;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: sans-serif;
+    "
+  >
+    <div
+      id="hud"
+      style="
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        color: #fff;
+        background: rgba(0, 0, 0, 0.8);
+        padding: 15px;
+        border-radius: 8px;
+        border: 1px solid #444;
+        pointer-events: none;
+        min-width: 180px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+      "
+    >
+      <div
+        style="
+          margin-bottom: 10px;
+          border-bottom: 1px solid #555;
+          padding-bottom: 5px;
+        "
+      >
+        <strong>Element:</strong>
+        <span
+          id="active-element"
+          style="color: #ffca28; font-weight: bold; text-transform: uppercase"
+          >Sand</span
+        >
+      </div>
+      <div style="font-size: 0.85em; line-height: 1.6; color: #bbb">
+        [1] Sand (Piles) <br />
+        [2] Water (Flows) <br />
+        [3] Fire (Spreads) <br />
+        [4] Lava (Burns/Slow) <br />
+        [5] Plant (Grows) <br />
+        [6] Bomb (Explodes) <br />
+        [0] Eraser <br />
+        <hr style="border: 0; border-top: 1px solid #333; margin: 8px 0" />
+        Use Mouse to Paint
+      </div>
+    </div>
+
+    <canvas
+      id="c"
+      style="
+        image-rendering: pixelated;
+        width: 85vh;
+        height: 85vh;
+        border: 2px solid #333;
+        cursor: crosshair;
+      "
+    ></canvas>
+
+    <script>
+      const W = 200,
+        H = 200;
+      const EMPTY = 0,
+        SAND = 1,
+        WATER = 2,
+        FIRE = 3,
+        LAVA = 4,
+        SMOKE = 5,
+        PLANT = 6,
+        BOMB = 7;
+      const NAMES = [
+        "Eraser",
+        "Sand",
+        "Water",
+        "Fire",
+        "Lava",
+        "Smoke",
+        "Plant",
+        "Bomb",
+      ];
+
+      let current = SAND;
+      let brushRadius = 4;
+
+      let grid = Array(H)
+        .fill()
+        .map(() => Array(W).fill(0));
+      let life = Array(H)
+        .fill()
+        .map(() => Array(W).fill(0));
+
+      const canvas = document.getElementById("c");
+      const activeLabel = document.getElementById("active-element");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      let draw = false;
+      canvas.onmousedown = () => (draw = true);
+      window.onmouseup = () => (draw = false);
+
+      canvas.onmousemove = (e) => {
+        if (!draw) return;
+        const r = canvas.getBoundingClientRect();
+        const mouseX = Math.floor((e.clientX - r.left) * (W / r.width));
+        const mouseY = Math.floor((e.clientY - r.top) * (H / r.height));
+
+        for (let dy = -brushRadius; dy <= brushRadius; dy++) {
+          for (let dx = -brushRadius; dx <= brushRadius; dx++) {
+            const nx = mouseX + dx,
+              ny = mouseY + dy;
+            if (
+              nx >= 0 &&
+              nx < W &&
+              ny >= 0 &&
+              ny < H &&
+              dx * dx + dy * dy <= brushRadius * brushRadius
+            ) {
+              if (grid[ny][nx] === EMPTY || current === EMPTY) {
+                grid[ny][nx] = current;
+                if (current === FIRE) life[ny][nx] = 30 + Math.random() * 20;
+                if (current === SMOKE) life[ny][nx] = 60;
+              }
+            }
+          }
+        }
+      };
+
+      document.onkeydown = (e) => {
+        const k = parseInt(e.key);
+        if (k >= 0 && k <= 7) {
+          current = k;
+          activeLabel.innerText = NAMES[current];
+        }
+      };
+
+      function explode(cx, cy, r) {
+        for (let y = -r; y <= r; y++) {
+          for (let x = -r; x <= r; x++) {
+            const nx = cx + x,
+              ny = cy + y;
+            if (
+              nx >= 0 &&
+              ny >= 0 &&
+              nx < W &&
+              ny < H &&
+              x * x + y * y < r * r
+            ) {
+              grid[ny][nx] = SMOKE;
+              life[ny][nx] = 20 + Math.random() * 20;
+            }
+          }
+        }
+      }
+
+      function update() {
+        // New grid to avoid double-processing in the same frame
+        let nextGrid = grid.map((row) => [...row]);
+        let nextLife = life.map((row) => [...row]);
+
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const t = grid[y][x];
+            if (t === EMPTY) continue;
+
+            // 1. SAND (Gravity + Piles)
+            if (t === SAND) {
+              if (y < H - 1) {
+                if (grid[y + 1][x] === EMPTY) {
+                  nextGrid[y][x] = EMPTY;
+                  nextGrid[y + 1][x] = SAND;
+                } else if (grid[y + 1][x - 1] === EMPTY) {
+                  nextGrid[y][x] = EMPTY;
+                  nextGrid[y + 1][x - 1] = SAND;
+                } else if (grid[y + 1][x + 1] === EMPTY) {
+                  nextGrid[y][x] = EMPTY;
+                  nextGrid[y + 1][x + 1] = SAND;
+                }
+              }
+            }
+            // 2. WATER (Sideways flow + Cooling Lava)
+            else if (t === WATER) {
+              let moved = false;
+              if (y < H - 1) {
+                // Turn Lava to Rock (Sand)
+                if (grid[y + 1][x] === LAVA) {
+                  nextGrid[y + 1][x] = SAND;
+                  nextGrid[y][x] = SMOKE;
+                  nextLife[y][x] = 10;
+                  moved = true;
+                } else if (grid[y + 1][x] === EMPTY) {
+                  nextGrid[y][x] = EMPTY;
+                  nextGrid[y + 1][x] = WATER;
+                  moved = true;
+                } else {
+                  const dir = Math.random() < 0.5 ? -1 : 1;
+                  if (grid[y][x + dir] === EMPTY) {
+                    nextGrid[y][x] = EMPTY;
+                    nextGrid[y][x + dir] = WATER;
+                    moved = true;
+                  }
+                }
+              }
+            }
+            // 3. FIRE (Spreads to Plants + Turns to Smoke)
+            else if (t === FIRE) {
+              nextLife[y][x]--;
+              if (nextLife[y][x] <= 0) {
+                nextGrid[y][x] = SMOKE;
+                nextLife[y][x] = 15;
+              } else {
+                // Rise and spread
+                const dx = Math.floor(Math.random() * 3) - 1;
+                const dy = Math.floor(Math.random() * 2) - 1;
+                if (y > 0 && grid[y + dy][x + dx] === EMPTY) {
+                  nextGrid[y][x] = EMPTY;
+                  nextGrid[y + dy][x + dx] = FIRE;
+                  nextLife[y + dy][x + dx] = nextLife[y][x];
+                }
+                // Burn nearby plants
+                if (grid[y - 1] && grid[y - 1][x] === PLANT) {
+                  nextGrid[y - 1][x] = FIRE;
+                  nextLife[y - 1][x] = 40;
+                }
+              }
+            }
+            // 4. LAVA (Burns plants + Slow flow)
+            else if (t === LAVA) {
+              if (
+                y < H - 1 &&
+                grid[y + 1][x] === EMPTY &&
+                Math.random() < 0.1
+              ) {
+                nextGrid[y][x] = EMPTY;
+                nextGrid[y + 1][x] = LAVA;
+              }
+              // Burn nearby
+              for (let i = -1; i <= 1; i++) {
+                for (let j = -1; j <= 1; j++) {
+                  if (grid[y + i] && grid[y + i][x + j] === PLANT) {
+                    nextGrid[y + i][x + j] = FIRE;
+                    nextLife[y + i][x + j] = 20;
+                  }
+                }
+              }
+            }
+            // 5. SMOKE (Rises + Fades)
+            else if (t === SMOKE) {
+              nextLife[y][x]--;
+              if (nextLife[y][x] <= 0) nextGrid[y][x] = EMPTY;
+              else if (y > 0 && grid[y - 1][x] === EMPTY) {
+                nextGrid[y][x] = EMPTY;
+                nextGrid[y - 1][x] = SMOKE;
+                nextLife[y - 1][x] = nextLife[y][x];
+              }
+            }
+            // 6. PLANT (Grows with Water)
+            else if (t === PLANT) {
+              if (Math.random() < 0.01) {
+                // Growth chance
+                let hasWater = false;
+                for (let i = -1; i <= 1; i++) {
+                  for (let j = -1; j <= 1; j++) {
+                    if (grid[y + i] && grid[y + i][x + j] === WATER)
+                      hasWater = true;
+                  }
+                }
+                if (hasWater) {
+                  const gx = Math.floor(Math.random() * 3) - 1;
+                  const gy = Math.floor(Math.random() * 3) - 1;
+                  if (y + gy >= 0 && grid[y + gy][x + gx] === EMPTY)
+                    nextGrid[y + gy][x + gx] = PLANT;
+                }
+              }
+            }
+            // 7. BOMB (Explodes on Fire/Lava)
+            else if (t === BOMB) {
+              if (y < H - 1 && grid[y + 1][x] === EMPTY) {
+                nextGrid[y][x] = EMPTY;
+                nextGrid[y + 1][x] = BOMB;
+              }
+              let ignite = false;
+              for (let i = -1; i <= 1; i++) {
+                for (let j = -1; j <= 1; j++) {
+                  let neighbor = grid[y + i] ? grid[y + i][x + j] : 0;
+                  if (neighbor === FIRE || neighbor === LAVA) ignite = true;
+                }
+              }
+              if (ignite) explode(x, y, 12);
+            }
+          }
+        }
+        grid = nextGrid;
+        life = nextLife;
+      }
+
+      function drawGrid() {
+        const img = ctx.createImageData(W, H);
+        const d = img.data;
+        for (let i = 0; i < W * H; i++) {
+          const y = Math.floor(i / W),
+            x = i % W;
+          const t = grid[y][x],
+            p = i * 4;
+          let r = 20,
+            g = 20,
+            b = 20;
+          if (t === SAND) {
+            r = 220;
+            g = 190;
+            b = 100;
+          } else if (t === WATER) {
+            r = 50;
+            g = 120;
+            b = 255;
+          } else if (t === FIRE) {
+            r = 255;
+            g = 100;
+            b = 0;
+          } else if (t === LAVA) {
+            r = 200;
+            g = 40;
+            b = 0;
+          } else if (t === SMOKE) {
+            r = 80;
+            g = 80;
+            b = 80;
+          } else if (t === PLANT) {
+            r = 50;
+            g = 160;
+            b = 50;
+          } else if (t === BOMB) {
+            r = 100;
+            g = 100;
+            b = 100;
+          }
+          d[p] = r;
+          d[p + 1] = g;
+          d[p + 2] = b;
+          d[p + 3] = 255;
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+
+      function loop() {
+        update();
+        drawGrid();
+        requestAnimationFrame(loop);
+      }
+      loop();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Emoji Roguelike Deckbuilder</title>
+    <style>
+      :root {
+        --bg-color: #1a1a24;
+        --card-bg: #2a2a38;
+        --card-border: #44445a;
+        --accent-color: #6366f1;
+        --text-color: #f3f4f6;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      body {
+        background-color: var(--bg-color);
+        color: var(--text-color);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        padding: 8px;
+      }
+
+      #game-container {
+        width: 100%;
+        max-width: 650px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      /* Battlefield */
+      .battlefield {
+        display: flex;
+        justify-content: space-between;
+        background: #222230;
+        border-radius: 10px;
+        padding: 10px 14px;
+        border: 1.5px solid var(--card-border);
+        position: relative;
+      }
+      .entity {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 46%;
+        position: relative; /* Fixed: Anchors floating text relative to each entity container */
+      }
+      .avatar {
+        font-size: 2.5rem;
+        margin-bottom: 4px;
+        position: relative;
+        transition: transform 0.2s;
+      }
+      .stats {
+        width: 100%;
+        background: #161620;
+        padding: 6px 8px;
+        border-radius: 6px;
+        font-size: 0.8rem;
+      }
+      .stat-bar {
+        height: 8px;
+        background: #444;
+        border-radius: 4px;
+        overflow: hidden;
+        margin-top: 3px;
+      }
+      .hp-fill {
+        height: 100%;
+        background: #ef4444;
+        width: 100%;
+        transition: width 0.3s;
+      }
+      .statuses {
+        display: flex;
+        gap: 4px;
+        margin-top: 4px;
+        flex-wrap: wrap;
+        min-height: 18px;
+      }
+      .badge {
+        background: #333;
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 0.75rem;
+      }
+
+      .intent {
+        font-size: 0.85rem;
+        background: #2d1b4e;
+        padding: 3px 10px;
+        border-radius: 12px;
+        border: 1px solid #8b5cf6;
+        margin-bottom: 4px;
+        animation: pulse 1.5s infinite alternate;
+      }
+
+      /* Log Box */
+      #log-box {
+        background: #111118;
+        height: 60px;
+        border-radius: 6px;
+        padding: 6px 10px;
+        overflow-y: auto;
+        font-size: 0.75rem;
+        border: 1px solid #333;
+        color: #a1a1aa;
+      }
+      .log-entry {
+        margin-bottom: 2px;
+      }
+      .log-entry.player {
+        color: #60a5fa;
+      }
+      .log-entry.enemy {
+        color: #f87171;
+      }
+
+      /* Controls & Hand */
+      .controls {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: #222230;
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-size: 0.85rem;
+      }
+      .btn {
+        background: var(--accent-color);
+        color: white;
+        border: none;
+        padding: 6px 14px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-weight: bold;
+        font-size: 0.85rem;
+      }
+      .btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      .hand {
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+        min-height: 115px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 4px;
+      }
+      .card {
+        width: 92px;
+        height: 115px;
+        flex-shrink: 0;
+        background: var(--card-bg);
+        border: 1.5px solid var(--card-border);
+        border-radius: 6px;
+        padding: 6px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        cursor: pointer;
+        transition:
+          transform 0.15s,
+          border-color 0.15s;
+        user-select: none;
+      }
+      .card:hover:not(.disabled) {
+        transform: translateY(-5px);
+        border-color: var(--accent-color);
+      }
+      .card.disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        filter: grayscale(1);
+      }
+      .card-header {
+        display: flex;
+        justify-content: space-between;
+        font-weight: bold;
+        font-size: 0.75rem;
+        line-height: 1;
+      }
+      .card-cost {
+        background: #3b82f6;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.7rem;
+      }
+      .card-icon {
+        font-size: 1.5rem;
+        text-align: center;
+        margin: 2px 0;
+      }
+      .card-desc {
+        font-size: 0.65rem;
+        text-align: center;
+        color: #9ca3af;
+        line-height: 1.1;
+      }
+
+      /* Floating Animations */
+      .floating-text {
+        position: absolute;
+        font-weight: bold;
+        font-size: 1.2rem;
+        animation: floatUp 1s forwards;
+        pointer-events: none;
+      }
+      @keyframes floatUp {
+        0% {
+          opacity: 1;
+          transform: translateY(0);
+        }
+        100% {
+          opacity: 0;
+          transform: translateY(-25px);
+        }
+      }
+      @keyframes pulse {
+        from {
+          transform: scale(1);
+        }
+        to {
+          transform: scale(1.04);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game-container">
+      <!-- Battlefield -->
+      <div class="battlefield">
+        <!-- Player -->
+        <div class="entity" id="player-entity">
+          <div class="avatar" id="player-avatar">🧙‍♂️</div>
+          <div class="stats">
+            <div><strong>Hero</strong></div>
+            <div>HP: <span id="player-hp">80</span>/80</div>
+            <div class="stat-bar">
+              <div id="player-hp-bar" class="hp-fill"></div>
+            </div>
+            <div style="margin-top: 3px">
+              Block: 🛡️ <span id="player-block">0</span>
+            </div>
+            <div class="statuses" id="player-statuses"></div>
+          </div>
+        </div>
+
+        <!-- AI Opponent -->
+        <div class="entity" id="enemy-entity">
+          <div class="intent" id="enemy-intent">⚔️ Attack (8)</div>
+          <div class="avatar" id="enemy-avatar">👹</div>
+          <div class="stats">
+            <div><strong>Demon Lord</strong></div>
+            <div>HP: <span id="enemy-hp">100</span>/100</div>
+            <div class="stat-bar">
+              <div id="enemy-hp-bar" class="hp-fill"></div>
+            </div>
+            <div style="margin-top: 3px">
+              Block: 🛡️ <span id="enemy-block">0</span>
+            </div>
+            <div class="statuses" id="enemy-statuses"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Combat Log -->
+      <div id="log-box"></div>
+
+      <!-- Energy & Pile Indicators -->
+      <div class="controls">
+        <div>⚡ Energy: <span id="player-energy">3</span>/3</div>
+        <div>
+          📚 Deck: <span id="deck-count">0</span> | 🪦 Discard:
+          <span id="discard-count">0</span>
+        </div>
+        <button class="btn" id="end-turn-btn" onclick="endPlayerTurn()">
+          End Turn
+        </button>
+      </div>
+
+      <!-- Player Hand -->
+      <div class="hand" id="hand-container"></div>
+    </div>
+
+    <script>
+      /* ==========================================================================
+   1. EVENT QUEUE ENGINE
+   ========================================================================== */
+      class EventQueue {
+        constructor() {
+          this.queue = [];
+          this.isProcessing = false;
+        }
+
+        enqueue(task) {
+          this.queue.push(task);
+          if (!this.isProcessing) this.processNext();
+        }
+
+        async processNext() {
+          if (this.queue.length === 0) {
+            this.isProcessing = false;
+            updateUI();
+            return;
+          }
+          this.isProcessing = true;
+          const currentTask = this.queue.shift();
+          await currentTask();
+          this.processNext();
+        }
+      }
+
+      const gameQueue = new EventQueue();
+      const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      /* ==========================================================================
+   2. GAME STATE & CARD DEFINITIONS
+   ========================================================================== */
+      const state = {
+        player: {
+          hp: 80,
+          maxHp: 80,
+          energy: 3,
+          maxEnergy: 3,
+          block: 0,
+          statuses: {},
+        },
+        enemy: {
+          hp: 100,
+          maxHp: 100,
+          block: 0,
+          statuses: {},
+          nextAction: null,
+        },
+        deck: [],
+        hand: [],
+        discard: [],
+        isPlayerTurn: true,
+      };
+
+      const CARD_TYPES = [
+        // ==========================================
+        // 1. POISON ARCHETYPE 🧪
+        // ==========================================
+        // Enabler: Applies Poison status
+        {
+          id: "venom",
+          name: "Venom Strike",
+          cost: 1,
+          icon: "🧪",
+          desc: "Deal 4 dmg. Apply 3 Poison.",
+          effect: (p, e) => {
+            attack(e, 4);
+            applyStatus(e, "poison", 3);
+          },
+        },
+        // Payoff: Multiplies damage based on target's Poison
+        {
+          id: "catalyst",
+          name: "Catalyst",
+          cost: 2,
+          icon: "💥",
+          desc: "Deal Dmg = 2x Enemy Poison.",
+          effect: (p, e) => {
+            let pStacks = e.statuses.poison || 0;
+            attack(e, pStacks * 2);
+          },
+        },
+        // Engine: Rewards card draw if Poison condition is met
+        {
+          id: "toxic_cycle",
+          name: "Toxic Cycle",
+          cost: 1,
+          icon: "🔄",
+          desc: "Deal 3 dmg. Draw 1 if enemy is Poisoned.",
+          effect: (p, e) => {
+            attack(e, 3);
+            if ((e.statuses.poison || 0) > 0) {
+              drawCards(1);
+            }
+          },
+        },
+
+        // ==========================================
+        // 2. SHIELD ARCHETYPE 🛡️
+        // ==========================================
+        // Enabler: Builds raw Block points
+        {
+          id: "shield",
+          name: "Shield Up",
+          cost: 1,
+          icon: "🛡️",
+          desc: "Gain 8 Block.",
+          effect: (p) => {
+            addBlock(p, 8);
+          },
+        },
+        // Payoff: Converts accumulated Block into offensive damage
+        {
+          id: "slam",
+          name: "Shield Bash",
+          cost: 1,
+          icon: "💥",
+          desc: "Deal Dmg equal to your Block.",
+          effect: (p, e) => {
+            attack(e, p.block);
+          },
+        },
+        // Engine: Converts active Block into Energy refunds
+        {
+          id: "fortify",
+          name: "Fortify",
+          cost: 1,
+          icon: "⚙️",
+          desc: "Gain 4 Block. If you have Block, gain 1 ⚡.",
+          effect: (p) => {
+            let hadBlock = p.block > 0;
+            addBlock(p, 4);
+            if (hadBlock) p.energy += 1;
+          },
+        },
+
+        // ==========================================
+        // 3. OVERHEAT / SELF-BURN ARCHETYPE 🔥
+        // ==========================================
+        // Enabler: Trades HP for burst Energy
+        {
+          id: "ignite",
+          name: "Overheat",
+          cost: 0,
+          icon: "🔥",
+          desc: "Gain 2 Energy. Take 3 Burn dmg.",
+          effect: (p) => {
+            p.energy += 2;
+            damageDirect(p, 3, "player-entity");
+          },
+        },
+        // Payoff: Expensive high-damage spell funded by extra Energy
+        {
+          id: "fireball",
+          name: "Fireball",
+          cost: 2,
+          icon: "☄️",
+          desc: "Deal 14 damage.",
+          effect: (p, e) => {
+            attack(e, 14);
+          },
+        },
+        // Engine: Trades self-damage for hand cycling (Card Draw)
+        {
+          id: "thermal_fuel",
+          name: "Thermal Fuel",
+          cost: 1,
+          icon: "🎴",
+          desc: "Draw 2 cards. Take 2 Burn dmg.",
+          effect: (p) => {
+            drawCards(2);
+            damageDirect(p, 2, "player-entity");
+          },
+        },
+
+        // ==========================================
+        // 4. VULNERABLE ARCHETYPE 🎯
+        // ==========================================
+        // Enabler: Marks target with Vulnerable
+        {
+          id: "expose",
+          name: "Expose",
+          cost: 1,
+          icon: "🎯",
+          desc: "Deal 3 dmg. Apply 2 Vulnerable.",
+          effect: (p, e) => {
+            attack(e, 3);
+            applyStatus(e, "vulnerable", 2);
+          },
+        },
+        // Payoff: Massive extra damage if target has Vulnerable
+        {
+          id: "execute",
+          name: "Execute",
+          cost: 2,
+          icon: "🪓",
+          desc: "Deal 8 dmg (+8 if target is Vulnerable).",
+          effect: (p, e) => {
+            let isVuln = (e.statuses.vulnerable || 0) > 0;
+            attack(e, isVuln ? 16 : 8);
+          },
+        },
+        // Engine: Free Energy + Draw when exploiting Vulnerable
+        {
+          id: "exploit",
+          name: "Exploit",
+          cost: 0,
+          icon: "⚡",
+          desc: "If target is Vulnerable, Gain 1 ⚡ and Draw 1.",
+          effect: (p, e) => {
+            if ((e.statuses.vulnerable || 0) > 0) {
+              p.energy += 1;
+              drawCards(1);
+            }
+          },
+        },
+
+        // ==========================================
+        // 5. BASICS
+        // ==========================================
+        {
+          id: "strike",
+          name: "Strike",
+          cost: 1,
+          icon: "⚔️",
+          desc: "Deal 6 damage.",
+          effect: (p, e) => {
+            attack(e, 6);
+          },
+        },
+        {
+          id: "heal_card",
+          name: "First Aid",
+          cost: 1,
+          icon: "💖",
+          desc: "Heal 5 HP.",
+          effect: (p) => {
+            heal(p, 5, "player-entity");
+          },
+        },
+      ];
+
+      /* ==========================================================================
+   3. INITIALIZATION
+   ========================================================================== */
+      function initGame() {
+        state.deck = [];
+        for (let i = 0; i < 20; i++) {
+          const template = CARD_TYPES[i % CARD_TYPES.length];
+          state.deck.push({ ...template, uid: Math.random() });
+        }
+        shuffle(state.deck);
+        planEnemyAction();
+        startPlayerTurn();
+      }
+
+      function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [array[i], array[j]] = [array[j], array[i]];
+        }
+      }
+
+      /* ==========================================================================
+   4. PLAYER CARD ACTIONS
+   ========================================================================== */
+      function playCard(index) {
+        if (!state.isPlayerTurn || gameQueue.isProcessing) return;
+
+        const card = state.hand[index];
+        if (state.player.energy < card.cost) return;
+
+        state.player.energy -= card.cost;
+        state.hand.splice(index, 1);
+        state.discard.push(card);
+
+        gameQueue.enqueue(async () => {
+          log(`Played ${card.name}`, "player");
+          card.effect(state.player, state.enemy);
+          await delay(300);
+          checkBattleEnd();
+        });
+      }
+
+      function attack(target, amount) {
+        let damage = amount;
+        if (target.block > 0) {
+          if (target.block >= damage) {
+            target.block -= damage;
+            damage = 0;
+          } else {
+            damage -= target.block;
+            target.block = 0;
+          }
+        }
+        target.hp = Math.max(0, target.hp - damage);
+        const targetId =
+          target === state.player ? "player-entity" : "enemy-entity";
+        showFloatingText(`-${amount}`, "#ef4444", targetId);
+      }
+
+      function damageDirect(target, amount, entityId) {
+        target.hp = Math.max(0, target.hp - amount);
+        showFloatingText(`-${amount}`, "#f97316", entityId);
+      }
+
+      function addBlock(target, amount) {
+        target.block += amount;
+        const targetId =
+          target === state.player ? "player-entity" : "enemy-entity";
+        showFloatingText(`+${amount} 🛡️`, "#3b82f6", targetId);
+      }
+
+      function heal(target, amount, entityId) {
+        target.hp = Math.min(target.maxHp, target.hp + amount);
+        showFloatingText(`+${amount} 💖`, "#22c55e", entityId);
+      }
+
+      function applyStatus(target, type, value) {
+        target.statuses[type] = (target.statuses[type] || 0) + value;
+      }
+
+      /* ==========================================================================
+   5. TURN PROGRESSION & AI
+   ========================================================================== */
+      function startPlayerTurn() {
+        state.isPlayerTurn = true;
+        state.player.energy = state.player.maxEnergy;
+        state.player.block = 0;
+
+        handleStatusEffects(state.player, "player-entity");
+        if (checkBattleEnd()) return;
+
+        drawCards(5);
+        updateUI();
+      }
+
+      function drawCards(count) {
+        for (let i = 0; i < count; i++) {
+          if (state.deck.length === 0) {
+            if (state.discard.length === 0) break;
+            state.deck = [...state.discard];
+            state.discard = [];
+            shuffle(state.deck);
+          }
+          if (state.deck.length > 0) {
+            state.hand.push(state.deck.pop());
+          }
+        }
+      }
+
+      function endPlayerTurn() {
+        if (!state.isPlayerTurn || gameQueue.isProcessing) return;
+        state.isPlayerTurn = false;
+
+        state.discard.push(...state.hand);
+        state.hand = [];
+
+        gameQueue.enqueue(async () => {
+          log(`--- Enemy Turn ---`, "enemy");
+          await delay(300);
+
+          handleStatusEffects(state.enemy, "enemy-entity");
+          await delay(250);
+
+          if (checkBattleEnd()) return;
+
+          executeEnemyAction();
+          await delay(500);
+
+          if (checkBattleEnd()) return;
+
+          planEnemyAction();
+          startPlayerTurn();
+        });
+      }
+
+      function planEnemyAction() {
+        const actions = ["attack", "defend", "heal"];
+        const choice = actions[Math.floor(Math.random() * actions.length)];
+
+        if (choice === "attack") {
+          state.enemy.nextAction = {
+            type: "attack",
+            val: 8 + Math.floor(Math.random() * 5),
+            icon: "⚔️",
+          };
+        } else if (choice === "defend") {
+          state.enemy.nextAction = { type: "defend", val: 10, icon: "🛡️" };
+        } else {
+          state.enemy.nextAction = { type: "heal", val: 8, icon: "💖" };
+        }
+      }
+
+      function executeEnemyAction() {
+        const act = state.enemy.nextAction;
+        state.enemy.block = 0;
+
+        if (act.type === "attack") {
+          log(`Enemy attacks for ${act.val} dmg!`, "enemy");
+          attack(state.player, act.val);
+        } else if (act.type === "defend") {
+          log(`Enemy gains ${act.val} Block!`, "enemy");
+          addBlock(state.enemy, act.val);
+        } else if (act.type === "heal") {
+          log(`Enemy heals ${act.val} HP!`, "enemy");
+          heal(state.enemy, act.val, "enemy-entity");
+        }
+      }
+
+      function handleStatusEffects(target, entityId) {
+        if (target.statuses.poison > 0) {
+          const dmg = target.statuses.poison;
+          target.hp = Math.max(0, target.hp - dmg);
+          showFloatingText(`-${dmg} 🧪`, "#a855f7", entityId);
+          target.statuses.poison -= 1;
+        }
+      }
+
+      function checkBattleEnd() {
+        if (state.enemy.hp <= 0) {
+          alert("🎉 Victory! You defeated the opponent!");
+          location.reload();
+          return true;
+        }
+        if (state.player.hp <= 0) {
+          alert("💀 Defeat! Try another synergy combination.");
+          location.reload();
+          return true;
+        }
+        return false;
+      }
+
+      /* ==========================================================================
+   6. UI RENDERING
+   ========================================================================== */
+      function updateUI() {
+        document.getElementById("player-hp").innerText = state.player.hp;
+        document.getElementById("player-hp-bar").style.width =
+          `${(state.player.hp / state.player.maxHp) * 100}%`;
+        document.getElementById("player-block").innerText = state.player.block;
+        document.getElementById("player-energy").innerText =
+          state.player.energy;
+
+        document.getElementById("enemy-hp").innerText = state.enemy.hp;
+        document.getElementById("enemy-hp-bar").style.width =
+          `${(state.enemy.hp / state.enemy.maxHp) * 100}%`;
+        document.getElementById("enemy-block").innerText = state.enemy.block;
+
+        document.getElementById("deck-count").innerText = state.deck.length;
+        document.getElementById("discard-count").innerText =
+          state.discard.length;
+
+        const intent = state.enemy.nextAction;
+        if (intent) {
+          document.getElementById("enemy-intent").innerText =
+            `${intent.icon} ${intent.type.toUpperCase()} (${intent.val})`;
+        }
+
+        renderStatuses(state.player, "player-statuses");
+        renderStatuses(state.enemy, "enemy-statuses");
+
+        const handContainer = document.getElementById("hand-container");
+        handContainer.innerHTML = "";
+        state.hand.forEach((card, index) => {
+          const cardEl = document.createElement("div");
+          const canAfford =
+            card.cost <= state.player.energy &&
+            state.isPlayerTurn &&
+            !gameQueue.isProcessing;
+          cardEl.className = `card ${canAfford ? "" : "disabled"}`;
+          cardEl.onclick = () => playCard(index);
+          cardEl.innerHTML = `
+      <div class="card-header">
+        <span>${card.name}</span>
+        <span class="card-cost">${card.cost}</span>
+      </div>
+      <div class="card-icon">${card.icon}</div>
+      <div class="card-desc">${card.desc}</div>
+    `;
+          handContainer.appendChild(cardEl);
+        });
+
+        document.getElementById("end-turn-btn").disabled =
+          !state.isPlayerTurn || gameQueue.isProcessing;
+      }
+
+      function renderStatuses(target, containerId) {
+        const container = document.getElementById(containerId);
+        container.innerHTML = "";
+        for (let [type, val] of Object.entries(target.statuses)) {
+          if (val > 0) {
+            const badge = document.createElement("span");
+            badge.className = "badge";
+            badge.innerText = `${type === "poison" ? "🧪" : "🔥"} ${val}`;
+            container.appendChild(badge);
+          }
+        }
+      }
+
+      function showFloatingText(text, color, targetId) {
+        const parent = document.getElementById(targetId);
+        const el = document.createElement("div");
+        el.className = "floating-text";
+        el.innerText = text;
+        el.style.color = color;
+        el.style.top = "10px";
+        el.style.left = "40%";
+        parent.appendChild(el);
+        setTimeout(() => el.remove(), 1000);
+      }
+
+      function log(msg, type) {
+        const logBox = document.getElementById("log-box");
+        const entry = document.createElement("div");
+        entry.className = `log-entry ${type}`;
+        entry.innerText = msg;
+        logBox.appendChild(entry);
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+
+      initGame();
+    </script>
+  </body>
+</html>
