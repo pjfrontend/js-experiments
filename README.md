@@ -1,5 +1,7 @@
 # JavaScript Games & Experiments
 
+https://pjfrontend.github.io/js-experiments/
+
 A personal archive of standalone, single-file HTML/CSS/JavaScript games, simulations, and game-systems prototypes built over time. Every experiment lives in its own `.html` file inside `./docs/` with zero external build steps or dependencies, and `index.html` acts as a central launcher for browsing and playing them.
 
 ## Quick Start
